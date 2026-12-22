@@ -1,0 +1,2864 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#365314" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Acompanhamento Ambiental</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- html2pdf.js para download direto de PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+  <!-- PDF.js para converter certificado de calibração em PDF para páginas offline no relatório -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <!-- Fonte Inter para a interface do App -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Configurações gerais da interface */
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f3f4f6;
+      color: #111827;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Estilos específicos do Relatório A4 (Padrão REGEA) */
+    .report-wrapper {
+      font-family: Arial, Helvetica, sans-serif;
+      color: #000000;
+      background: #e5e7eb;
+    }
+
+    .a4-page {
+      width: 210mm;
+      min-height: 297mm;
+      padding: 10mm 11mm;
+      margin: 0 auto 16px auto;
+      background: #ffffff;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+      box-sizing: border-box;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      page-break-after: always;
+      break-after: page;
+    }
+
+    .a4-page:last-child {
+      page-break-after: auto;
+      break-after: auto;
+    }
+
+    /* Cabeçalho do Relatório */
+    .report-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      gap: 10px;
+    }
+
+    .report-logo-box {
+      width: 44mm;
+      height: 15mm;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      flex-shrink: 0;
+    }
+
+    .report-logo-box img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    .report-title-box {
+      flex: 1;
+      text-align: center;
+    }
+
+    .report-title {
+      font-size: 13pt;
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      line-height: 1.2;
+      color: #000;
+    }
+
+    .report-meta-box {
+      width: 28mm;
+      text-align: right;
+      font-size: 8pt;
+      line-height: 1.35;
+      flex-shrink: 0;
+      color: #000;
+    }
+
+    /* Caixas com borda preta e barra verde-oliva claro (#B5C689) */
+    .regea-box {
+      border: 1.5px solid #000000;
+      margin-bottom: 6px;
+      background: #ffffff;
+    }
+
+    .regea-box-header {
+      background-color: #B5C689;
+      color: #000000;
+      font-weight: 700;
+      font-size: 9.5pt;
+      text-align: center;
+      padding: 2.5px 6px;
+      border-bottom: 1.5px solid #000000;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .regea-box-body {
+      padding: 5px 8px;
+      font-size: 8.5pt;
+      line-height: 1.35;
+    }
+
+    /* Campos sublinhados */
+    .u-field {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 4px;
+      max-width: 100%;
+    }
+
+    .u-label {
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .u-value {
+      border-bottom: 1px solid #374151;
+      padding: 0 4px 1px 4px;
+      min-width: 30px;
+      flex: 1;
+      word-break: break-word;
+    }
+
+    /* Checkboxes visuais no relatório */
+    .cb-symbol {
+      font-family: 'DejaVu Sans', 'Segoe UI Symbol', Arial, sans-serif;
+      font-size: 10pt;
+      line-height: 1;
+      margin-right: 2px;
+    }
+
+    /* Grade de 2 colunas com divisória */
+    .regea-two-col {
+      display: flex;
+      border: 1.5px solid #000000;
+      margin-bottom: 6px;
+    }
+
+    .regea-col-left {
+      flex: 1.55;
+      border-right: 1.5px solid #000000;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .regea-col-right {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Tabela de medições de gases */
+    .gas-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 8pt;
+    }
+
+    .gas-table th {
+      background-color: #e5ebd3;
+      border: 1px solid #000;
+      padding: 3px 4px;
+      text-align: center;
+      font-weight: 700;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .gas-table td {
+      border: 1px solid #000;
+      padding: 2.5px 4px;
+      text-align: center;
+    }
+
+    /* Alerta visual crítico para LII > 20% no relatório A4 */
+    .gas-alert-cell {
+      background-color: #fee2e2 !important;
+      color: #b91c1c !important;
+      font-weight: 700 !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    /* Página de anexo do Certificado de Calibração */
+    .cert-frame {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+      overflow: hidden;
+    }
+
+    .cert-frame img {
+      max-width: 100%;
+      max-height: 245mm;
+      object-fit: contain;
+    }
+
+    /* Grade de Documentação Fotográfica (2 colunas x 3 linhas) */
+    .photo-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: repeat(3, 1fr);
+      gap: 10px 14px;
+      padding: 10px 12px 12px 12px;
+      flex: 1;
+    }
+
+    .photo-slot {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .photo-frame {
+      border: 1.5px solid #000000;
+      height: 66mm;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: #ffffff;
+    }
+
+    .photo-frame img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    .photo-caption {
+      font-size: 8.5pt;
+      margin-top: 3px;
+      min-height: 14px;
+      text-align: left;
+      color: #000;
+    }
+
+    /* Canvas de assinatura */
+    .signature-canvas {
+      touch-action: none;
+      cursor: crosshair;
+      background: #ffffff;
+    }
+
+    /* Regras de Impressão A4 */
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+
+    @media print {
+      body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      .report-wrapper {
+        background: #ffffff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+
+      .a4-page {
+        margin: 0 !important;
+        box-shadow: none !important;
+        width: 210mm !important;
+        min-height: 297mm !important;
+        page-break-after: always !important;
+        break-after: page !important;
+      }
+
+      .a4-page:last-child {
+        page-break-after: auto !important;
+        break-after: auto !important;
+      }
+
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+    }
+
+    /* Responsividade da pré-visualização A4 em telas pequenas */
+    .a4-scroll-container {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 12px;
+    }
+  </style>
+</head>
+<body class="pb-24 md:pb-8">
+
+  <!-- Toast de Feedback (substitui alert) -->
+  <div id="toast-container" class="no-print fixed top-4 right-4 left-4 md:left-auto md:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Modal de Confirmação Customizado (substitui confirm) -->
+  <div id="confirm-modal" class="no-print fixed inset-0 bg-black/50 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+      <h3 id="confirm-title" class="text-lg font-bold text-gray-900 mb-2">Confirmar ação</h3>
+      <p id="confirm-message" class="text-sm text-gray-600 mb-6">Tem certeza que deseja continuar?</p>
+      <div class="flex justify-end gap-3">
+        <button id="confirm-cancel" class="px-4 py-2.5 rounded-xl text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 transition">Cancelar</button>
+        <button id="confirm-ok" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-red-600 hover:bg-red-700 transition">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cabeçalho Superior do App -->
+  <header class="no-print bg-lime-900 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-lime-200 text-lime-950 flex items-center justify-center font-bold text-lg shadow-inner">
+          AA
+        </div>
+        <div>
+          <h1 class="font-bold text-base leading-tight">Acompanhamento Ambiental</h1>
+          <p id="header-status" class="text-xs text-lime-200">100% Offline • Armazenamento Local</p>
+        </div>
+      </div>
+
+      <!-- Navegação Desktop -->
+      <nav class="hidden md:flex items-center gap-1">
+        <button onclick="switchView('form')" data-nav="form" class="nav-btn px-4 py-2 rounded-xl text-sm font-medium transition hover:bg-lime-800">Novo Registro</button>
+        <button onclick="switchView('history')" data-nav="history" class="nav-btn px-4 py-2 rounded-xl text-sm font-medium transition hover:bg-lime-800">Histórico</button>
+        <button onclick="switchView('preview')" data-nav="preview" class="nav-btn px-4 py-2 rounded-xl text-sm font-medium transition hover:bg-lime-800">Visualizar PDF</button>
+        <button onclick="switchView('settings')" data-nav="settings" class="nav-btn px-4 py-2 rounded-xl text-sm font-medium transition hover:bg-lime-800">Configurações</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- CONTEÚDO PRINCIPAL -->
+  <main class="max-w-5xl mx-auto">
+
+    <!-- ==================== VIEW 1: FORMULÁRIO (6 ETAPAS) ==================== -->
+    <section id="view-form" class="no-print p-4">
+      <!-- Barra de Progresso e Cabeçalho do Formulário -->
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 mb-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <span id="step-badge" class="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold bg-lime-100 text-lime-900">Etapa 1 de 6</span>
+            <h2 id="step-title" class="text-lg font-bold text-gray-900 mt-0.5">Identificação e Local</h2>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="confirmResetForm()" class="px-3 py-1.5 rounded-xl text-xs font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 transition">
+              Limpar / Novo
+            </button>
+            <button type="button" onclick="saveCurrentRecord(true)" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-white bg-lime-700 hover:bg-lime-800 transition shadow-sm">
+              Salvar Registro
+            </button>
+          </div>
+        </div>
+
+        <!-- Barra de Progresso Clicável -->
+        <div class="grid grid-cols-6 gap-1.5">
+          <button type="button" onclick="goToStep(1)" id="prog-1" class="h-2.5 rounded-full bg-lime-700 transition-all" title="1. Identificação"></button>
+          <button type="button" onclick="goToStep(2)" id="prog-2" class="h-2.5 rounded-full bg-gray-200 transition-all" title="2. Equipamentos"></button>
+          <button type="button" onclick="goToStep(3)" id="prog-3" class="h-2.5 rounded-full bg-gray-200 transition-all" title="3. Atividades"></button>
+          <button type="button" onclick="goToStep(4)" id="prog-4" class="h-2.5 rounded-full bg-gray-200 transition-all" title="4. Gases"></button>
+          <button type="button" onclick="goToStep(5)" id="prog-5" class="h-2.5 rounded-full bg-gray-200 transition-all" title="5. Fotos"></button>
+          <button type="button" onclick="goToStep(6)" id="prog-6" class="h-2.5 rounded-full bg-gray-200 transition-all" title="6. Fechamento"></button>
+        </div>
+      </div>
+
+      <!-- Container das Etapas -->
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 md:p-6">
+
+        <!-- ETAPA 1: Identificação e Local -->
+        <div id="step-1" class="step-panel space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="md:col-span-2">
+              <label class="block text-sm font-semibold text-gray-700 mb-1">Título do Relatório</label>
+              <input type="text" id="f-titulo" oninput="updateDraft()" placeholder="REGISTRO DE ACOMPANHAMENTO AMBIENTAL" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-lime-600 focus:border-lime-600 outline-none text-sm" />
+            </div>
+            <div>
+              <label class="block text-sm font-semibold text-gray-700 mb-1">Revisão</label>
+              <input type="text" id="f-revisao" oninput="updateDraft()" placeholder="Rev: 02" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-lime-600 focus:border-lime-600 outline-none text-sm" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-semibold text-gray-700 mb-1">Empresa Executante</label>
+              <input type="text" id="f-empresa-exec" oninput="updateDraft()" placeholder="Ex: Construtora XYZ" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-lime-600 outline-none text-sm" />
+            </div>
+            <div>
+              <label class="block text-sm font-semibold text-gray-700 mb-1">Empresa Responsável (Ambiental)</label>
+              <input type="text" id="f-empresa-resp" oninput="updateDraft()" placeholder="Ex: REGEA" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-lime-600 outline-none text-sm" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-sm font-semibold text-gray-700 mb-1">Nome do Responsável</label>
+              <input type="text" id="f-responsavel" oninput="updateDraft()" placeholder="Ex: Mateus" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-lime-600 outline-none text-sm" />
+            </div>
+            <div>
+              <label class="block text-sm font-semibold text-gray-700 mb-1">RG do Responsável</label>
+              <input type="text" id="f-rg" oninput="updateDraft()" placeholder="00.000.000-0" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-lime-600 outline-none text-sm" />
+            </div>
+            <div>
+              <label class="block text-sm font-semibold text-gray-700 mb-1">Data/Hora do Início</label>
+              <input type="datetime-local" id="f-data-inicio" onchange="updateDraft()" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-lime-600 outline-none text-sm" />
+            </div>
+          </div>
+
+          <hr class="border-gray-200 my-2" />
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-semibold text-gray-700 mb-1">Empreendimento</label>
+              <input type="text" id="f-empreendimento" oninput="updateDraft()" placeholder="Ex: Obra C05" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-lime-600 outline-none text-sm" />
+            </div>
+            <div>
+              <label class="block text-sm font-semibold text-gray-700 mb-1">Projeto</label>
+              <input type="text" id="f-projeto" oninput="updateDraft()" placeholder="Ex: Projeto 1900" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-lime-600 outline-none text-sm" />
+            </div>
+            <div>
+              <label class="block text-sm font-semibold text-gray-700 mb-1">Local do Acompanhamento</label>
+              <input type="text" id="f-local" oninput="updateDraft()" placeholder="Ex: Frente de Obra Norte" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-lime-600 outline-none text-sm" />
+            </div>
+            <div>
+              <label class="block text-sm font-semibold text-gray-700 mb-1">Nome do Ponto *</label>
+              <input type="text" id="f-ponto" oninput="updateDraft()" placeholder="Ex: E698-Pce" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-lime-600 outline-none text-sm" />
+            </div>
+          </div>
+
+          <!-- Bloco GPS (UTM) -->
+          <div class="bg-lime-50/70 border border-lime-200 rounded-2xl p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <span class="text-sm font-semibold text-lime-950 flex items-center gap-1.5">
+                <svg class="w-4 h-4 text-lime-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-6-5.686-6-10a6 6 0 1112 0c0 4.314-6 10-6 10z"/><circle cx="12" cy="11" r="2.5"/></svg>
+                Coordenadas UTM (WGS84)
+              </span>
+              <button type="button" id="btn-gps" onclick="captureGPS()" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-lime-700 hover:bg-lime-800 active:scale-95 transition flex items-center gap-1.5 shadow-sm">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 2v2m0 16v2M2 12h2m16 0h2m-5 0a5 5 0 11-10 0 5 5 0 0110 0z"/></svg>
+                Capturar GPS (UTM)
+              </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">Zona UTM</label>
+                <input type="text" id="f-utm-zona" oninput="updateDraft()" placeholder="Ex: 23K" class="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">UTM Leste (E)</label>
+                <input type="text" id="f-utm-e" oninput="updateDraft()" placeholder="Ex: 334918,12" class="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">UTM Norte (N)</label>
+                <input type="text" id="f-utm-n" oninput="updateDraft()" placeholder="Ex: 7398427,45" class="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ETAPA 2: Equipamentos de Monitoramento e Segurança -->
+        <div id="step-2" class="step-panel hidden space-y-5">
+          <div>
+            <label class="block text-sm font-bold text-gray-800 mb-2">Equipamento de Monitoramento Utilizado (múltipla escolha)</label>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <label class="flex items-center gap-3 p-3.5 rounded-xl border border-gray-200 hover:bg-gray-50 cursor-pointer">
+                <input type="checkbox" value="GEM 5000" class="eq-checkbox w-5 h-5 accent-lime-700 rounded" onchange="updateDraft()" />
+                <span class="text-sm font-medium text-gray-800">GEM 5000</span>
+              </label>
+              <label class="flex items-center gap-3 p-3.5 rounded-xl border border-gray-200 hover:bg-gray-50 cursor-pointer">
+                <input type="checkbox" value="Gas Alert" class="eq-checkbox w-5 h-5 accent-lime-700 rounded" onchange="updateDraft()" />
+                <span class="text-sm font-medium text-gray-800">Gas Alert</span>
+              </label>
+              <label class="flex items-center gap-3 p-3.5 rounded-xl border border-gray-200 hover:bg-gray-50 cursor-pointer">
+                <input type="checkbox" value="MultiRAE 3000" class="eq-checkbox w-5 h-5 accent-lime-700 rounded" onchange="updateDraft()" />
+                <span class="text-sm font-medium text-gray-800">MultiRAE 3000</span>
+              </label>
+              <label class="flex items-center gap-3 p-3.5 rounded-xl border border-gray-200 hover:bg-gray-50 cursor-pointer">
+                <input type="checkbox" value="X-Am 8000" class="eq-checkbox w-5 h-5 accent-lime-700 rounded" onchange="updateDraft()" />
+                <span class="text-sm font-medium text-gray-800">X-Am 8000</span>
+              </label>
+              <label class="flex items-center gap-3 p-3.5 rounded-xl border border-gray-200 hover:bg-gray-50 cursor-pointer sm:col-span-2">
+                <input type="checkbox" id="eq-outro-cb" value="Outro" class="eq-checkbox w-5 h-5 accent-lime-700 rounded" onchange="toggleOutroEquip(); updateDraft()" />
+                <span class="text-sm font-medium text-gray-800">Outro</span>
+              </label>
+            </div>
+
+            <div id="eq-outro-wrapper" class="hidden mt-3">
+              <label class="block text-xs font-semibold text-gray-600 mb-1">Especificar outro equipamento:</label>
+              <input type="text" id="f-eq-outro" oninput="updateDraft()" placeholder="Informe o modelo do equipamento" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1">Nº de Série / TAG</label>
+            <input type="text" id="f-tag" oninput="updateDraft()" placeholder="Ex: SN-2026-0045 / TAG-03" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+          </div>
+
+          <hr class="border-gray-200" />
+
+          <div class="space-y-4">
+            <h3 class="text-sm font-bold text-gray-800">Equipamentos de Controle e Segurança</h3>
+
+            <!-- Combate a Incêndio -->
+            <div class="p-3.5 rounded-xl border border-gray-200 bg-gray-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <span class="text-sm font-medium text-gray-800">Equipamentos de combate a incêndio</span>
+              <div class="grid grid-cols-2 gap-2 sm:w-56">
+                <button type="button" onclick="setToggle('f-incendio', 'Presente')" data-toggle="f-incendio" data-val="Presente" class="toggle-btn py-2.5 px-3 rounded-xl border text-sm font-semibold transition">Presente</button>
+                <button type="button" onclick="setToggle('f-incendio', 'Ausente')" data-toggle="f-incendio" data-val="Ausente" class="toggle-btn py-2.5 px-3 rounded-xl border text-sm font-semibold transition">Ausente</button>
+              </div>
+            </div>
+
+            <!-- Insuflador -->
+            <div class="p-3.5 rounded-xl border border-gray-200 bg-gray-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <span class="text-sm font-medium text-gray-800">Insuflador</span>
+              <div class="grid grid-cols-2 gap-2 sm:w-56">
+                <button type="button" onclick="setToggle('f-insuflador', 'Presente')" data-toggle="f-insuflador" data-val="Presente" class="toggle-btn py-2.5 px-3 rounded-xl border text-sm font-semibold transition">Presente</button>
+                <button type="button" onclick="setToggle('f-insuflador', 'Ausente')" data-toggle="f-insuflador" data-val="Ausente" class="toggle-btn py-2.5 px-3 rounded-xl border text-sm font-semibold transition">Ausente</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ETAPA 3: Tipo de Atividade e Ocorrências Ambientais -->
+        <div id="step-3" class="step-panel hidden space-y-5">
+          <div class="space-y-3">
+            <h3 class="text-sm font-bold text-gray-800">Tipo de Atividade Realizada</h3>
+
+            <!-- Potencial de risco -->
+            <div class="p-3.5 rounded-xl border border-gray-200 bg-gray-50/50 space-y-3">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <span class="text-sm font-medium text-gray-800">Atividades com potencial de risco <span class="text-xs text-gray-500 block">(ex: trabalho a quente, solda, cortes com faíscas/centelhas)</span></span>
+                <div class="grid grid-cols-2 gap-2 sm:w-48 shrink-0">
+                  <button type="button" onclick="setToggle('f-risco', 'Sim')" data-toggle="f-risco" data-val="Sim" class="toggle-btn py-2 px-3 rounded-xl border text-sm font-semibold transition">Sim</button>
+                  <button type="button" onclick="setToggle('f-risco', 'Não')" data-toggle="f-risco" data-val="Não" class="toggle-btn py-2 px-3 rounded-xl border text-sm font-semibold transition">Não</button>
+                </div>
+              </div>
+              <div id="risco-qual-wrapper" class="hidden">
+                <label class="block text-xs font-semibold text-gray-600 mb-1">Qual atividade de risco?</label>
+                <input type="text" id="f-risco-qual" oninput="updateDraft()" placeholder="Descreva a atividade com potencial de risco" class="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+              </div>
+            </div>
+
+            <!-- Corte e quebra de piso -->
+            <div class="p-3.5 rounded-xl border border-gray-200 bg-gray-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <span class="text-sm font-medium text-gray-800">Corte e quebra de piso</span>
+              <div class="grid grid-cols-2 gap-2 sm:w-48 shrink-0">
+                <button type="button" onclick="setToggle('f-corte-piso', 'Sim')" data-toggle="f-corte-piso" data-val="Sim" class="toggle-btn py-2 px-3 rounded-xl border text-sm font-semibold transition">Sim</button>
+                <button type="button" onclick="setToggle('f-corte-piso', 'Não')" data-toggle="f-corte-piso" data-val="Não" class="toggle-btn py-2 px-3 rounded-xl border text-sm font-semibold transition">Não</button>
+              </div>
+            </div>
+
+            <!-- Escavação e movimentação de solo -->
+            <div class="p-3.5 rounded-xl border border-gray-200 bg-gray-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <span class="text-sm font-medium text-gray-800">Escavação e movimentação de solo</span>
+              <div class="grid grid-cols-2 gap-2 sm:w-48 shrink-0">
+                <button type="button" onclick="setToggle('f-escavacao', 'Sim')" data-toggle="f-escavacao" data-val="Sim" class="toggle-btn py-2 px-3 rounded-xl border text-sm font-semibold transition">Sim</button>
+                <button type="button" onclick="setToggle('f-escavacao', 'Não')" data-toggle="f-escavacao" data-val="Não" class="toggle-btn py-2 px-3 rounded-xl border text-sm font-semibold transition">Não</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+              <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-1">Profundidade da escavação/intervenção (m)</label>
+                <input type="number" step="0.01" id="f-profundidade" oninput="updateDraft()" placeholder="Ex: 1.50" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+              </div>
+              <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-1">Localização da atividade (especificar)</label>
+                <input type="text" id="f-localizacao-ativ" oninput="updateDraft()" placeholder="Ex: Vala de drenagem, setor B" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-sm font-semibold text-gray-700 mb-1">Observação sobre a escavação</label>
+              <input type="text" id="f-obs-escavacao" oninput="updateDraft()" placeholder="Ex: E698-PCE — Solo argiloso úmido" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+            </div>
+          </div>
+
+          <hr class="border-gray-200" />
+
+          <div class="space-y-3">
+            <h3 class="text-sm font-bold text-gray-800">Checklist de Ocorrências Ambientais</h3>
+
+            <div class="p-3.5 rounded-xl border border-gray-200 bg-gray-50/50 space-y-2.5">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <span class="text-sm font-medium text-gray-800">Resíduo domiciliar <span class="text-xs text-gray-500 block">(lixo, plástico, borracha, tecidos etc.)</span></span>
+                <div class="grid grid-cols-2 gap-2 sm:w-52 shrink-0">
+                  <button type="button" onclick="setToggle('f-res-dom', 'Presente')" data-toggle="f-res-dom" data-val="Presente" class="toggle-btn py-2 px-3 rounded-xl border text-sm font-semibold transition">Presente</button>
+                  <button type="button" onclick="setToggle('f-res-dom', 'Ausente')" data-toggle="f-res-dom" data-val="Ausente" class="toggle-btn py-2 px-3 rounded-xl border text-sm font-semibold transition">Ausente</button>
+                </div>
+              </div>
+              <div id="res-dom-desc-wrapper" class="hidden transition-all">
+                <input type="text" id="f-res-dom-desc" oninput="updateDraft()" placeholder="Descrição / Detalhes da ocorrência (opcional)" class="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-xl border border-gray-200 bg-gray-50/50 space-y-2.5">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <span class="text-sm font-medium text-gray-800">Solos com alto teor de matéria orgânica <span class="text-xs text-gray-500 block">(ex: argila preta)</span></span>
+                <div class="grid grid-cols-2 gap-2 sm:w-52 shrink-0">
+                  <button type="button" onclick="setToggle('f-mat-org', 'Presente')" data-toggle="f-mat-org" data-val="Presente" class="toggle-btn py-2 px-3 rounded-xl border text-sm font-semibold transition">Presente</button>
+                  <button type="button" onclick="setToggle('f-mat-org', 'Ausente')" data-toggle="f-mat-org" data-val="Ausente" class="toggle-btn py-2 px-3 rounded-xl border text-sm font-semibold transition">Ausente</button>
+                </div>
+              </div>
+              <div id="mat-org-desc-wrapper" class="hidden transition-all">
+                <input type="text" id="f-mat-org-desc" oninput="updateDraft()" placeholder="Descrição / Detalhes da ocorrência (opcional)" class="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-xl border border-gray-200 bg-gray-50/50 space-y-2.5">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <span class="text-sm font-medium text-gray-800">Resíduos perigosos <span class="text-xs text-gray-500 block">(óleo, embalagens químicas, solo contaminado etc.)</span></span>
+                <div class="grid grid-cols-2 gap-2 sm:w-52 shrink-0">
+                  <button type="button" onclick="setToggle('f-res-perig', 'Presente')" data-toggle="f-res-perig" data-val="Presente" class="toggle-btn py-2 px-3 rounded-xl border text-sm font-semibold transition">Presente</button>
+                  <button type="button" onclick="setToggle('f-res-perig', 'Ausente')" data-toggle="f-res-perig" data-val="Ausente" class="toggle-btn py-2 px-3 rounded-xl border text-sm font-semibold transition">Ausente</button>
+                </div>
+              </div>
+              <div id="res-perig-desc-wrapper" class="hidden transition-all">
+                <input type="text" id="f-res-perig-desc" oninput="updateDraft()" placeholder="Descrição / Detalhes da ocorrência (opcional)" class="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-xl border border-gray-200 bg-gray-50/50 space-y-2.5">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <span class="text-sm font-medium text-gray-800">Geração de efluentes <span class="text-xs text-gray-500 block">(escavação, sanitários, estruturas de contenção etc.)</span></span>
+                <div class="grid grid-cols-2 gap-2 sm:w-52 shrink-0">
+                  <button type="button" onclick="setToggle('f-efluentes', 'Presente')" data-toggle="f-efluentes" data-val="Presente" class="toggle-btn py-2 px-3 rounded-xl border text-sm font-semibold transition">Presente</button>
+                  <button type="button" onclick="setToggle('f-efluentes', 'Ausente')" data-toggle="f-efluentes" data-val="Ausente" class="toggle-btn py-2 px-3 rounded-xl border text-sm font-semibold transition">Ausente</button>
+                </div>
+              </div>
+              <div id="efluentes-desc-wrapper" class="hidden transition-all">
+                <input type="text" id="f-efluentes-desc" oninput="updateDraft()" placeholder="Descrição / Detalhes da ocorrência (opcional)" class="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-sm font-semibold text-gray-700 mb-1">Outro material oriundo da escavação (detalhar)</label>
+              <input type="text" id="f-outro-mat" oninput="updateDraft()" placeholder="Ex: Entulho de construção civil, concreto..." class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+            </div>
+          </div>
+        </div>
+
+        <!-- ETAPA 4: Medição de Gases -->
+        <div id="step-4" class="step-panel hidden space-y-5">
+          <div class="p-3.5 rounded-xl border border-gray-200 bg-gray-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <span class="text-sm font-bold text-gray-800">Ocorrência de Metano (CH₄ %LII)</span>
+            <div class="grid grid-cols-2 gap-2 sm:w-52 shrink-0">
+              <button type="button" onclick="setToggle('f-metano', 'Presente')" data-toggle="f-metano" data-val="Presente" class="toggle-btn py-2.5 px-3 rounded-xl border text-sm font-semibold transition">Presente</button>
+              <button type="button" onclick="setToggle('f-metano', 'Ausente')" data-toggle="f-metano" data-val="Ausente" class="toggle-btn py-2.5 px-3 rounded-xl border text-sm font-semibold transition">Ausente</button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-gray-800">Medições de Gases</h3>
+            <button type="button" onclick="addGasMeasurement()" class="px-4 py-2.5 rounded-xl text-xs font-semibold text-white bg-lime-700 hover:bg-lime-800 active:scale-95 transition shadow-sm flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+              Adicionar Medição
+            </button>
+          </div>
+
+          <div id="gas-list" class="space-y-3">
+            <!-- Renderizado dinamicamente -->
+          </div>
+        </div>
+
+        <!-- ETAPA 5: Documentação Fotográfica -->
+        <div id="step-5" class="step-panel hidden space-y-4">
+          <div class="bg-gray-50 border border-gray-200 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+            <label class="flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" id="f-stamp-photos" checked class="w-5 h-5 accent-lime-700 rounded" />
+              <div>
+                <span class="text-sm font-semibold text-gray-800 block">Carimbo automático nas fotos</span>
+                <span class="text-xs text-gray-500">Grava marca d'água no canto inferior com Data, Hora e Coordenadas UTM no momento do upload.</span>
+              </div>
+            </label>
+          </div>
+
+          <div class="bg-lime-50 border-2 border-dashed border-lime-400 rounded-2xl p-5 text-center">
+            <input type="file" id="photo-camera-input" accept="image/*" capture="environment" class="sr-only" onchange="handlePhotoUpload(event)" />
+            <input type="file" id="photo-gallery-input" accept="image/*" multiple class="sr-only" onchange="handlePhotoUpload(event)" />
+            <svg class="w-10 h-10 text-lime-700 mx-auto mb-2" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3"/></svg>
+            <p class="text-sm font-semibold text-lime-950 mb-1">Adicionar Fotos da Câmera ou Galeria</p>
+            <p class="text-xs text-gray-600 mb-4">As imagens são comprimidas e salvas automaticamente no dispositivo.</p>
+            <div class="flex flex-wrap items-center justify-center gap-2.5">
+              <label for="photo-camera-input" class="cursor-pointer px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-lime-700 hover:bg-lime-800 active:scale-95 transition shadow-sm inline-flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3"/></svg>
+                Tirar Foto (Câmera)
+              </label>
+              <label for="photo-gallery-input" class="cursor-pointer px-4 py-2.5 rounded-xl text-sm font-semibold text-lime-900 bg-white hover:bg-lime-100 border border-lime-400 active:scale-95 transition shadow-sm inline-flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                Escolher da Galeria
+              </label>
+            </div>
+          </div>
+
+          <div id="photo-list" class="space-y-3">
+            <!-- Renderizado dinamicamente -->
+          </div>
+        </div>
+
+        <!-- ETAPA 6: Fechamento e Assinaturas -->
+        <div id="step-6" class="step-panel hidden space-y-5">
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1">Observações Gerais</label>
+            <textarea id="f-observacoes" rows="3" oninput="updateDraft()" placeholder="Registre observações relevantes sobre o acompanhamento..." class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm outline-none focus:ring-2 focus:ring-lime-600"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1">Data/Hora do Fim</label>
+            <div class="flex gap-2">
+              <input type="datetime-local" id="f-data-fim" onchange="updateDraft()" class="flex-1 px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+              <button type="button" onclick="setNowFim()" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-gray-100 hover:bg-gray-200 text-gray-800 transition shrink-0">Agora</button>
+            </div>
+          </div>
+
+          <!-- Assinatura Digital -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="text-sm font-semibold text-gray-700">Assinatura do Responsável pelo Acompanhamento</label>
+              <button type="button" onclick="clearSignature()" class="text-xs font-semibold text-red-600 hover:text-red-700 px-2 py-1 rounded-lg hover:bg-red-50">Limpar assinatura</button>
+            </div>
+            <div class="border-2 border-gray-300 rounded-2xl overflow-hidden bg-white">
+              <canvas id="signature-canvas" class="signature-canvas w-full h-40 block"></canvas>
+            </div>
+            <p class="text-xs text-gray-500 mt-1">Desenhe com o dedo (celular) ou mouse na área acima.</p>
+          </div>
+
+          <hr class="border-gray-200" />
+
+          <!-- Seção Opcional: Para uso do Verificador -->
+          <div class="bg-gray-50 rounded-2xl p-4 border border-gray-200">
+            <label class="flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" id="f-incluir-verificador" class="w-5 h-5 accent-lime-700 rounded" onchange="toggleVerificador(); updateDraft()" />
+              <span class="text-sm font-bold text-gray-800">Incluir dados "PARA USO DO VERIFICADOR"</span>
+            </label>
+
+            <div id="verificador-fields" class="hidden grid-cols-1 md:grid-cols-2 gap-3 mt-4">
+              <div>
+                <label class="block text-xs font-semibold text-gray-600 mb-1">Verificado por</label>
+                <input type="text" id="f-verif-nome" oninput="updateDraft()" class="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-gray-600 mb-1">Empresa</label>
+                <input type="text" id="f-verif-empresa" oninput="updateDraft()" class="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-gray-600 mb-1">RG</label>
+                <input type="text" id="f-verif-rg" oninput="updateDraft()" class="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-gray-600 mb-1">Data</label>
+                <input type="date" id="f-verif-data" onchange="updateDraft()" class="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Botões de Navegação entre Etapas -->
+        <div class="flex items-center justify-between gap-3 mt-6 pt-4 border-t border-gray-200">
+          <button type="button" id="btn-prev" onclick="prevStep()" class="px-5 py-3 rounded-xl text-sm font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 transition disabled:opacity-40">
+            ← Anterior
+          </button>
+
+          <button type="button" id="btn-next" onclick="nextStep()" class="px-6 py-3 rounded-xl text-sm font-semibold text-white bg-lime-700 hover:bg-lime-800 transition shadow-sm">
+            Próximo →
+          </button>
+
+          <button type="button" id="btn-finish" onclick="finishAndPreview()" class="hidden px-6 py-3 rounded-xl text-sm font-semibold text-white bg-lime-800 hover:bg-lime-900 transition shadow-md">
+            Salvar e Visualizar PDF
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: HISTÓRICO ==================== -->
+    <section id="view-history" class="no-print hidden p-4 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-xl font-bold text-gray-900">Histórico de Registros</h2>
+          <p class="text-xs text-gray-500">Salvos localmente no dispositivo (IndexedDB)</p>
+        </div>
+        <button type="button" onclick="loadSampleData()" class="px-4 py-2.5 rounded-xl text-xs font-semibold text-lime-900 bg-lime-100 hover:bg-lime-200 border border-lime-300 transition">
+          + Preencher Dados de Exemplo
+        </button>
+      </div>
+
+      <!-- Barra de Exportação em Lote e Backup JSON -->
+      <div class="bg-white rounded-2xl border border-gray-200 p-3.5 shadow-sm flex flex-wrap items-center gap-2">
+        <button type="button" onclick="exportBatchCSV(true)" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-emerald-900 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 transition">
+          CSV Consolidado (Hoje)
+        </button>
+        <button type="button" onclick="exportBatchCSV(false)" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition">
+          CSV Consolidado (Todos)
+        </button>
+        <div class="flex-1"></div>
+        <button type="button" onclick="exportBackupJSON()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-gray-800 bg-gray-100 hover:bg-gray-200 border border-gray-300 transition">
+          Backup (JSON)
+        </button>
+        <input type="file" id="backup-restore-input" accept="application/json,.json" class="hidden" onchange="importBackupJSON(event)" />
+        <button type="button" onclick="document.getElementById('backup-restore-input').click()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-blue-900 bg-blue-50 hover:bg-blue-100 border border-blue-200 transition">
+          Restaurar (JSON)
+        </button>
+      </div>
+
+      <div id="history-list" class="space-y-3">
+        <!-- Renderizado dinamicamente -->
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: VISUALIZAR PDF (A4) ==================== -->
+    <section id="view-preview" class="hidden">
+      <!-- Barra de Ações de Exportação -->
+      <div class="no-print bg-white border-b border-gray-200 p-4 sticky top-16 z-20 shadow-sm">
+        <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
+          <div class="text-sm font-bold text-gray-800">Pré-visualização A4 (Padrão REGEA)</div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btn-share-pdf" onclick="sharePDF()" class="px-4 py-2.5 rounded-xl text-xs font-semibold text-white bg-green-600 hover:bg-green-700 transition shadow-sm flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+              Enviar por WhatsApp / E-mail
+            </button>
+            <button type="button" onclick="window.print()" class="px-4 py-2.5 rounded-xl text-xs font-semibold text-white bg-lime-700 hover:bg-lime-800 transition shadow-sm flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z"/></svg>
+              Imprimir / Salvar PDF
+            </button>
+            <button type="button" id="btn-download-pdf" onclick="downloadDirectPDF()" class="px-4 py-2.5 rounded-xl text-xs font-semibold text-white bg-gray-800 hover:bg-gray-900 transition shadow-sm flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              Baixar PDF Direto
+            </button>
+            <button type="button" onclick="exportCSV()" class="px-4 py-2.5 rounded-xl text-xs font-semibold text-emerald-900 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 transition flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+              Exportar CSV (Excel)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Container das Páginas A4 -->
+      <div class="report-wrapper a4-scroll-container">
+        <div id="report-pages">
+          <!-- Renderizado dinamicamente -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: CONFIGURAÇÕES ==================== -->
+    <section id="view-settings" class="no-print hidden p-4 space-y-5">
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 space-y-4">
+        <h2 class="text-lg font-bold text-gray-900">Logotipo da Empresa</h2>
+        <p class="text-xs text-gray-600">Carregue o logotipo uma única vez. Ele ficará salvo localmente no dispositivo e aparecerá automaticamente em todos os relatórios PDF.</p>
+
+        <div class="flex flex-col sm:flex-row items-center gap-4 p-4 bg-gray-50 rounded-2xl border border-gray-200">
+          <div id="settings-logo-preview" class="w-48 h-20 bg-white border border-gray-300 rounded-xl flex items-center justify-center p-2 overflow-hidden">
+            <!-- Preview do logo -->
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <input type="file" id="logo-input" accept="image/*" class="hidden" onchange="handleLogoUpload(event)" />
+            <button type="button" onclick="document.getElementById('logo-input').click()" class="px-4 py-2.5 rounded-xl text-xs font-semibold text-white bg-lime-700 hover:bg-lime-800 transition">
+              Carregar Logotipo
+            </button>
+            <button type="button" onclick="removeCustomLogo()" class="px-4 py-2.5 rounded-xl text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 transition">
+              Remover (Usar Padrão)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Certificado de Calibração -->
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 space-y-4">
+        <div>
+          <h2 class="text-lg font-bold text-gray-900">Certificado de Calibração do Equipamento</h2>
+          <p class="text-xs text-gray-600">Salve o certificado (PDF ou Imagem) uma única vez. Ele será anexado automaticamente como última página de todos os relatórios gerados.</p>
+        </div>
+
+        <label class="flex items-center gap-3 cursor-pointer">
+          <input type="checkbox" id="cfg-auto-attach-cert" checked class="w-5 h-5 accent-lime-700 rounded" onchange="saveSettings()" />
+          <span class="text-sm font-semibold text-gray-800">Anexar certificado automaticamente ao final do PDF</span>
+        </label>
+
+        <div class="flex flex-col sm:flex-row items-center gap-4 p-4 bg-gray-50 rounded-2xl border border-gray-200">
+          <div id="settings-cert-preview" class="w-full sm:w-56 min-h-[84px] bg-white border border-gray-300 rounded-xl flex flex-col items-center justify-center p-2 text-center text-xs text-gray-500">
+            Nenhum certificado salvo
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <input type="file" id="cert-input" accept="image/*,application/pdf" class="hidden" onchange="handleCertUpload(event)" />
+            <button type="button" onclick="document.getElementById('cert-input').click()" class="px-4 py-2.5 rounded-xl text-xs font-semibold text-white bg-lime-700 hover:bg-lime-800 transition">
+              Carregar Certificado (PDF / Imagem)
+            </button>
+            <button type="button" onclick="removeCalibrationCert()" class="px-4 py-2.5 rounded-xl text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 transition">
+              Remover Certificado
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 space-y-4">
+        <h2 class="text-lg font-bold text-gray-900">Valores Padrão para Novos Registros</h2>
+        <p class="text-xs text-gray-600">Estes campos serão preenchidos automaticamente sempre que você iniciar um novo registro em campo.</p>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Título Padrão do Relatório</label>
+            <input type="text" id="cfg-titulo" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Revisão Padrão</label>
+            <input type="text" id="cfg-revisao" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Empresa Executante</label>
+            <input type="text" id="cfg-empresa-exec" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Empresa Responsável</label>
+            <input type="text" id="cfg-empresa-resp" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Nome do Responsável</label>
+            <input type="text" id="cfg-responsavel" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">RG do Responsável</label>
+            <input type="text" id="cfg-rg" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Empreendimento</label>
+            <input type="text" id="cfg-empreendimento" placeholder="Ex: Obra C05" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Projeto</label>
+            <input type="text" id="cfg-projeto" placeholder="Ex: Projeto 1900" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Nº de Série / TAG</label>
+            <input type="text" id="cfg-tag" placeholder="Ex: SN-2026-0045 / TAG-03" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+          </div>
+        </div>
+
+        <div class="pt-2">
+          <button type="button" onclick="saveSettings()" class="px-6 py-3 rounded-xl text-sm font-semibold text-white bg-lime-700 hover:bg-lime-800 transition shadow-sm">
+            Salvar Configurações
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Navegação Inferior Fixa (Mobile) -->
+  <nav class="no-print md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-30 shadow-lg">
+    <div class="grid grid-cols-4 h-16">
+      <button onclick="switchView('form')" data-nav="form" class="nav-btn-mobile flex flex-col items-center justify-center gap-0.5 text-xs font-medium text-gray-600">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+        <span>Registro</span>
+      </button>
+      <button onclick="switchView('history')" data-nav="history" class="nav-btn-mobile flex flex-col items-center justify-center gap-0.5 text-xs font-medium text-gray-600">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span>Histórico</span>
+      </button>
+      <button onclick="switchView('preview')" data-nav="preview" class="nav-btn-mobile flex flex-col items-center justify-center gap-0.5 text-xs font-medium text-gray-600">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        <span>PDF</span>
+      </button>
+      <button onclick="switchView('settings')" data-nav="settings" class="nav-btn-mobile flex flex-col items-center justify-center gap-0.5 text-xs font-medium text-gray-600">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
+        <span>Config</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    /* =========================================================================
+       1. CONSTANTES, ESTADO GLOBAL E LOGO SVG PADRÃO
+       ========================================================================= */
+    const DB_NAME = 'AcompanhamentoAmbientalDB';
+    const DB_VERSION = 1;
+    const SETTINGS_KEY = 'aa_settings_v1';
+    const DRAFT_KEY = 'aa_draft_v1';
+
+    const STEP_TITLES = [
+      '',
+      'Identificação e Local',
+      'Equipamentos de Monitoramento e Segurança',
+      'Tipo de Atividade e Ocorrências Ambientais',
+      'Medição de Gases',
+      'Documentação Fotográfica',
+      'Fechamento e Assinaturas'
+    ];
+
+    // Logotipo vetorial SVG padrão caso o usuário não carregue imagem customizada
+    const DEFAULT_LOGO_SVG = `
+      <svg viewBox="0 0 240 70" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;">
+        <line x1="22" y1="8" x2="22" y2="62" stroke="#6b7280" stroke-width="1.5"/>
+        <line x1="5" y1="36" x2="232" y2="36" stroke="#6b7280" stroke-width="1.2"/>
+        <path d="M 8 44 Q 65 26 125 38 T 230 34" fill="none" stroke="#15803d" stroke-width="4" stroke-linecap="round"/>
+        <text x="58" y="30" font-family="Arial, Helvetica, sans-serif" font-size="28" font-weight="700" fill="#111827" letter-spacing="1">regea</text>
+        <text x="28" y="57" font-family="Arial, Helvetica, sans-serif" font-size="8.2" font-weight="600" fill="#374151" letter-spacing="0.4">GEOLOGIA, ENGENHARIA E ESTUDOS AMBIENTAIS</text>
+      </svg>
+    `;
+
+    let db = null;
+    let currentStep = 1;
+    let customLogoBase64 = null;
+    let calibrationCert = null; // { filename: string, pages: string[] }
+    let currentRecord = null;
+    let signaturePad = { drawing: false, ctx: null, canvas: null };
+
+    // Configura worker do PDF.js caso carregado
+    if (typeof pdfjsLib !== 'undefined') {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    /* =========================================================================
+       2. BANCO DE DADOS LOCAL (INDEXEDDB)
+       ========================================================================= */
+    function initDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const database = e.target.result;
+          if (!database.objectStoreNames.contains('records')) {
+            database.createObjectStore('records', { keyPath: 'id' });
+          }
+          if (!database.objectStoreNames.contains('assets')) {
+            database.createObjectStore('assets', { keyPath: 'key' });
+          }
+        };
+        req.onsuccess = (e) => {
+          db = e.target.result;
+          resolve(db);
+        };
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function dbPut(storeName, data) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).put(data);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function dbGet(storeName, key) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readonly');
+        const req = tx.objectStore(storeName).get(key);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function dbGetAll(storeName) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readonly');
+        const req = tx.objectStore(storeName).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function dbDelete(storeName, key) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).delete(key);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    /* =========================================================================
+       3. UTILITÁRIOS (DATAS, TOAST, MODAL DE CONFIRMAÇÃO)
+       ========================================================================= */
+    function getNowLocalISO() {
+      const now = new Date();
+      now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+      return now.toISOString().slice(0, 16);
+    }
+
+    function getCurrentTimeHHMM() {
+      const now = new Date();
+      return String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    }
+
+    function formatDateTimeBR(isoStr) {
+      if (!isoStr) return '';
+      try {
+        const [datePart, timePart] = isoStr.split('T');
+        const [y, m, d] = datePart.split('-');
+        return `${d}/${m}/${y} ${timePart ? timePart.slice(0, 5) : ''}`.trim();
+      } catch {
+        return isoStr;
+      }
+    }
+
+    function formatDateBR(dateStr) {
+      if (!dateStr) return '';
+      const parts = dateStr.split('-');
+      if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
+      return dateStr;
+    }
+
+    function escapeHTML(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-lime-800 text-white',
+        error: 'bg-red-700 text-white',
+        info: 'bg-gray-800 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg text-sm font-medium pointer-events-auto transition-all duration-300`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3000);
+    }
+
+    function showConfirm(title, message) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('confirm-modal');
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+
+        const cleanup = (result) => {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+          resolve(result);
+        };
+
+        document.getElementById('confirm-cancel').onclick = () => cleanup(false);
+        document.getElementById('confirm-ok').onclick = () => cleanup(true);
+      });
+    }
+
+    /* =========================================================================
+       4. CONFIGURAÇÕES PADRÃO E LOGOTIPO
+       ========================================================================= */
+    function getSettings() {
+      const defaults = {
+        titulo: 'REGISTRO DE ACOMPANHAMENTO AMBIENTAL',
+        revisao: 'Rev: 02',
+        empresaExec: '',
+        empresaResp: 'REGEA',
+        responsavel: '',
+        rg: '',
+        empreendimento: '',
+        projeto: '',
+        tag: '',
+        autoAttachCert: true
+      };
+      try {
+        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY));
+        return { ...defaults, ...(saved || {}) };
+      } catch {
+        return defaults;
+      }
+    }
+
+    function loadSettingsUI() {
+      const cfg = getSettings();
+      document.getElementById('cfg-titulo').value = cfg.titulo;
+      document.getElementById('cfg-revisao').value = cfg.revisao;
+      document.getElementById('cfg-empresa-exec').value = cfg.empresaExec;
+      document.getElementById('cfg-empresa-resp').value = cfg.empresaResp;
+      document.getElementById('cfg-responsavel').value = cfg.responsavel;
+      document.getElementById('cfg-rg').value = cfg.rg;
+      document.getElementById('cfg-empreendimento').value = cfg.empreendimento || '';
+      document.getElementById('cfg-projeto').value = cfg.projeto || '';
+      document.getElementById('cfg-tag').value = cfg.tag || '';
+      document.getElementById('cfg-auto-attach-cert').checked = cfg.autoAttachCert !== false;
+      renderLogoPreview();
+      renderCertPreview();
+    }
+
+    function saveSettings() {
+      const cfg = {
+        titulo: document.getElementById('cfg-titulo').value.trim() || 'REGISTRO DE ACOMPANHAMENTO AMBIENTAL',
+        revisao: document.getElementById('cfg-revisao').value.trim() || 'Rev: 02',
+        empresaExec: document.getElementById('cfg-empresa-exec').value.trim(),
+        empresaResp: document.getElementById('cfg-empresa-resp').value.trim(),
+        responsavel: document.getElementById('cfg-responsavel').value.trim(),
+        rg: document.getElementById('cfg-rg').value.trim(),
+        empreendimento: document.getElementById('cfg-empreendimento').value.trim(),
+        projeto: document.getElementById('cfg-projeto').value.trim(),
+        tag: document.getElementById('cfg-tag').value.trim(),
+        autoAttachCert: document.getElementById('cfg-auto-attach-cert').checked
+      };
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(cfg));
+      showToast('Configurações padrão salvas com sucesso!');
+    }
+
+    async function handleLogoUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const compressed = await compressImage(file, 600, 0.9, true);
+        customLogoBase64 = compressed;
+        await dbPut('assets', { key: 'companyLogo', value: compressed });
+        renderLogoPreview();
+        showToast('Logotipo salvo localmente!');
+      } catch (err) {
+        showToast('Erro ao carregar logotipo.', 'error');
+      }
+      e.target.value = '';
+    }
+
+    async function removeCustomLogo() {
+      customLogoBase64 = null;
+      await dbDelete('assets', 'companyLogo');
+      renderLogoPreview();
+      showToast('Logotipo padrão restaurado.', 'info');
+    }
+
+    function renderLogoPreview() {
+      const box = document.getElementById('settings-logo-preview');
+      if (customLogoBase64) {
+        box.innerHTML = `<img src="${customLogoBase64}" alt="Logo" class="max-w-full max-h-full object-contain" />`;
+      } else {
+        box.innerHTML = DEFAULT_LOGO_SVG;
+      }
+    }
+
+    function getLogoHTML() {
+      if (customLogoBase64) {
+        return `<img src="${customLogoBase64}" alt="Logo" />`;
+      }
+      return DEFAULT_LOGO_SVG;
+    }
+
+    /* Certificado de Calibração (Imagem ou PDF -> páginas offline) */
+    async function handleCertUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      try {
+        showToast('Processando certificado de calibração...', 'info');
+        let pages = [];
+
+        if (file.type === 'application/pdf') {
+          if (typeof pdfjsLib === 'undefined') {
+            showToast('Leitor de PDF indisponível offline. Envie uma imagem (JPG/PNG) do certificado.', 'error');
+            e.target.value = '';
+            return;
+          }
+          const arrayBuffer = await file.arrayBuffer();
+          const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+          const maxPages = Math.min(pdfDoc.numPages, 5);
+          for (let p = 1; p <= maxPages; p++) {
+            const page = await pdfDoc.getPage(p);
+            const viewport = page.getViewport({ scale: 1.6 });
+            const canvas = document.createElement('canvas');
+            canvas.width = viewport.width;
+            canvas.height = viewport.height;
+            const ctx = canvas.getContext('2d');
+            await page.render({ canvasContext: ctx, viewport }).promise;
+            pages.push(canvas.toDataURL('image/jpeg', 0.85));
+          }
+        } else {
+          const imgData = await compressImage(file, 1400, 0.85, false);
+          pages = [imgData];
+        }
+
+        calibrationCert = { filename: file.name, pages };
+        await dbPut('assets', { key: 'calibrationCert', value: calibrationCert });
+        renderCertPreview();
+        showToast(`Certificado salvo (${pages.length} página${pages.length > 1 ? 's' : ''})!`);
+      } catch (err) {
+        console.error(err);
+        showToast('Erro ao processar o certificado.', 'error');
+      }
+      e.target.value = '';
+    }
+
+    async function removeCalibrationCert() {
+      calibrationCert = null;
+      await dbDelete('assets', 'calibrationCert');
+      renderCertPreview();
+      showToast('Certificado removido.', 'info');
+    }
+
+    function renderCertPreview() {
+      const box = document.getElementById('settings-cert-preview');
+      if (!box) return;
+      if (calibrationCert && calibrationCert.pages && calibrationCert.pages.length > 0) {
+        box.innerHTML = `
+          <img src="${calibrationCert.pages[0]}" alt="Certificado" class="max-h-24 object-contain rounded mb-1 border border-gray-200" />
+          <span class="text-[11px] font-semibold text-lime-900 truncate max-w-full">${escapeHTML(calibrationCert.filename)}</span>
+          <span class="text-[10px] text-gray-500">${calibrationCert.pages.length} página(s) anexada(s)</span>
+        `;
+      } else {
+        box.innerHTML = `<span class="text-xs text-gray-400">Nenhum certificado salvo</span>`;
+      }
+    }
+
+    /* =========================================================================
+       5. ESTRUTURA DO REGISTRO E FORMULÁRIO
+       ========================================================================= */
+    function createEmptyRecord() {
+      const cfg = getSettings();
+      return {
+        id: 'rec_' + Date.now(),
+        updatedAt: Date.now(),
+        titulo: cfg.titulo,
+        revisao: cfg.revisao,
+        empresaExec: cfg.empresaExec,
+        empresaResp: cfg.empresaResp,
+        responsavel: cfg.responsavel,
+        rg: cfg.rg,
+        dataInicio: getNowLocalISO(),
+        dataFim: '',
+        empreendimento: cfg.empreendimento || '',
+        projeto: cfg.projeto || '',
+        local: '',
+        ponto: '',
+        utmZona: '',
+        utmE: '',
+        utmN: '',
+        equipamentos: [],
+        equipOutro: '',
+        tag: cfg.tag || '',
+        incendio: 'Presente',
+        insuflador: 'Ausente',
+        risco: 'Não',
+        riscoQual: '',
+        cortePiso: 'Não',
+        escavacao: 'Sim',
+        profundidade: '',
+        localizacaoAtiv: '',
+        obsEscavacao: '',
+        resDom: 'Ausente',
+        resDomDesc: '',
+        matOrg: 'Ausente',
+        matOrgDesc: '',
+        resPerig: 'Ausente',
+        resPerigDesc: '',
+        efluentes: 'Ausente',
+        efluentesDesc: '',
+        outroMat: '',
+        metano: 'Ausente',
+        medicoes: [],
+        fotos: [],
+        observacoes: '',
+        assinatura: '',
+        incluirVerificador: false,
+        verifNome: '',
+        verifEmpresa: '',
+        verifRg: '',
+        verifData: ''
+      };
+    }
+
+    function populateForm(rec) {
+      currentRecord = JSON.parse(JSON.stringify(rec));
+      if (!Array.isArray(currentRecord.medicoes)) currentRecord.medicoes = [];
+      if (!Array.isArray(currentRecord.fotos)) currentRecord.fotos = [];
+
+      document.getElementById('f-titulo').value = rec.titulo || '';
+      document.getElementById('f-revisao').value = rec.revisao || '';
+      document.getElementById('f-empresa-exec').value = rec.empresaExec || '';
+      document.getElementById('f-empresa-resp').value = rec.empresaResp || '';
+      document.getElementById('f-responsavel').value = rec.responsavel || '';
+      document.getElementById('f-rg').value = rec.rg || '';
+      document.getElementById('f-data-inicio').value = rec.dataInicio || '';
+      document.getElementById('f-empreendimento').value = rec.empreendimento || '';
+      document.getElementById('f-projeto').value = rec.projeto || '';
+      document.getElementById('f-local').value = rec.local || '';
+      document.getElementById('f-ponto').value = rec.ponto || '';
+      document.getElementById('f-utm-zona').value = rec.utmZona || '';
+      document.getElementById('f-utm-e').value = rec.utmE || '';
+      document.getElementById('f-utm-n').value = rec.utmN || '';
+
+      // Equipamentos checkboxes
+      document.querySelectorAll('.eq-checkbox').forEach(cb => {
+        cb.checked = (rec.equipamentos || []).includes(cb.value);
+      });
+      document.getElementById('f-eq-outro').value = rec.equipOutro || '';
+      toggleOutroEquip();
+      document.getElementById('f-tag').value = rec.tag || '';
+
+      // Toggles
+      setToggle('f-incendio', rec.incendio || 'Presente', false);
+      setToggle('f-insuflador', rec.insuflador || 'Ausente', false);
+      setToggle('f-risco', rec.risco || 'Não', false);
+      document.getElementById('f-risco-qual').value = rec.riscoQual || '';
+      setToggle('f-corte-piso', rec.cortePiso || 'Não', false);
+      setToggle('f-escavacao', rec.escavacao || 'Sim', false);
+
+      document.getElementById('f-profundidade').value = rec.profundidade || '';
+      document.getElementById('f-localizacao-ativ').value = rec.localizacaoAtiv || '';
+      document.getElementById('f-obs-escavacao').value = rec.obsEscavacao || '';
+
+      setToggle('f-res-dom', rec.resDom || 'Ausente', false);
+      document.getElementById('f-res-dom-desc').value = rec.resDomDesc || '';
+      setToggle('f-mat-org', rec.matOrg || 'Ausente', false);
+      document.getElementById('f-mat-org-desc').value = rec.matOrgDesc || '';
+      setToggle('f-res-perig', rec.resPerig || 'Ausente', false);
+      document.getElementById('f-res-perig-desc').value = rec.resPerigDesc || '';
+      setToggle('f-efluentes', rec.efluentes || 'Ausente', false);
+      document.getElementById('f-efluentes-desc').value = rec.efluentesDesc || '';
+      document.getElementById('f-outro-mat').value = rec.outroMat || '';
+
+      setToggle('f-metano', rec.metano || 'Ausente', false);
+
+      renderGasList();
+      renderPhotoList();
+
+      document.getElementById('f-observacoes').value = rec.observacoes || '';
+      document.getElementById('f-data-fim').value = rec.dataFim || '';
+
+      document.getElementById('f-incluir-verificador').checked = !!rec.incluirVerificador;
+      toggleVerificador();
+      document.getElementById('f-verif-nome').value = rec.verifNome || '';
+      document.getElementById('f-verif-empresa').value = rec.verifEmpresa || '';
+      document.getElementById('f-verif-rg').value = rec.verifRg || '';
+      document.getElementById('f-verif-data').value = rec.verifData || '';
+
+      restoreSignatureToCanvas(rec.assinatura);
+    }
+
+    function collectFormData() {
+      currentRecord.titulo = document.getElementById('f-titulo').value.trim();
+      currentRecord.revisao = document.getElementById('f-revisao').value.trim();
+      currentRecord.empresaExec = document.getElementById('f-empresa-exec').value.trim();
+      currentRecord.empresaResp = document.getElementById('f-empresa-resp').value.trim();
+      currentRecord.responsavel = document.getElementById('f-responsavel').value.trim();
+      currentRecord.rg = document.getElementById('f-rg').value.trim();
+      currentRecord.dataInicio = document.getElementById('f-data-inicio').value;
+      currentRecord.empreendimento = document.getElementById('f-empreendimento').value.trim();
+      currentRecord.projeto = document.getElementById('f-projeto').value.trim();
+      currentRecord.local = document.getElementById('f-local').value.trim();
+      currentRecord.ponto = document.getElementById('f-ponto').value.trim();
+      currentRecord.utmZona = document.getElementById('f-utm-zona').value.trim();
+      currentRecord.utmE = document.getElementById('f-utm-e').value.trim();
+      currentRecord.utmN = document.getElementById('f-utm-n').value.trim();
+
+      const eqs = [];
+      document.querySelectorAll('.eq-checkbox:checked').forEach(cb => eqs.push(cb.value));
+      currentRecord.equipamentos = eqs;
+      currentRecord.equipOutro = document.getElementById('f-eq-outro').value.trim();
+      currentRecord.tag = document.getElementById('f-tag').value.trim();
+
+      currentRecord.riscoQual = document.getElementById('f-risco-qual').value.trim();
+      currentRecord.profundidade = document.getElementById('f-profundidade').value;
+      currentRecord.localizacaoAtiv = document.getElementById('f-localizacao-ativ').value.trim();
+      currentRecord.obsEscavacao = document.getElementById('f-obs-escavacao').value.trim();
+      currentRecord.resDomDesc = document.getElementById('f-res-dom-desc').value.trim();
+      currentRecord.matOrgDesc = document.getElementById('f-mat-org-desc').value.trim();
+      currentRecord.resPerigDesc = document.getElementById('f-res-perig-desc').value.trim();
+      currentRecord.efluentesDesc = document.getElementById('f-efluentes-desc').value.trim();
+      currentRecord.outroMat = document.getElementById('f-outro-mat').value.trim();
+
+      currentRecord.observacoes = document.getElementById('f-observacoes').value.trim();
+      currentRecord.dataFim = document.getElementById('f-data-fim').value;
+
+      currentRecord.incluirVerificador = document.getElementById('f-incluir-verificador').checked;
+      currentRecord.verifNome = document.getElementById('f-verif-nome').value.trim();
+      currentRecord.verifEmpresa = document.getElementById('f-verif-empresa').value.trim();
+      currentRecord.verifRg = document.getElementById('f-verif-rg').value.trim();
+      currentRecord.verifData = document.getElementById('f-verif-data').value;
+
+      currentRecord.updatedAt = Date.now();
+      return currentRecord;
+    }
+
+    function updateDraft() {
+      collectFormData();
+      // Salva rascunho completo (incluindo fotos) no IndexedDB para sobreviver a recarregamentos no celular
+      if (db) {
+        dbPut('assets', { key: 'currentDraft', value: currentRecord }).catch(() => {});
+      }
+      try {
+        // Fallback leve no localStorage (sem fotos pesadas)
+        const lightDraft = { ...currentRecord, fotos: [] };
+        localStorage.setItem(DRAFT_KEY, JSON.stringify(lightDraft));
+      } catch (e) {
+        // Ignora erro de cota do localStorage
+      }
+    }
+
+    function setToggle(fieldId, value, triggerDraft = true) {
+      const map = {
+        'f-incendio': 'incendio',
+        'f-insuflador': 'insuflador',
+        'f-risco': 'risco',
+        'f-corte-piso': 'cortePiso',
+        'f-escavacao': 'escavacao',
+        'f-res-dom': 'resDom',
+        'f-mat-org': 'matOrg',
+        'f-res-perig': 'resPerig',
+        'f-efluentes': 'efluentes',
+        'f-metano': 'metano'
+      };
+      if (currentRecord && map[fieldId]) {
+        currentRecord[map[fieldId]] = value;
+      }
+
+      document.querySelectorAll(`[data-toggle="${fieldId}"]`).forEach(btn => {
+        const isActive = btn.getAttribute('data-val') === value;
+        if (isActive) {
+          btn.className = 'toggle-btn py-2 px-3 rounded-xl border text-sm font-semibold transition bg-lime-700 text-white border-lime-700 shadow-sm';
+        } else {
+          btn.className = 'toggle-btn py-2 px-3 rounded-xl border text-sm font-semibold transition bg-white text-gray-700 border-gray-300 hover:bg-gray-100';
+        }
+      });
+
+      if (fieldId === 'f-risco') {
+        const wrap = document.getElementById('risco-qual-wrapper');
+        wrap.classList.toggle('hidden', value !== 'Sim');
+      }
+
+      const occurrenceDescMap = {
+        'f-res-dom': 'res-dom-desc-wrapper',
+        'f-mat-org': 'mat-org-desc-wrapper',
+        'f-res-perig': 'res-perig-desc-wrapper',
+        'f-efluentes': 'efluentes-desc-wrapper'
+      };
+      if (occurrenceDescMap[fieldId]) {
+        const wrap = document.getElementById(occurrenceDescMap[fieldId]);
+        if (wrap) wrap.classList.toggle('hidden', value !== 'Presente');
+      }
+
+      if (triggerDraft) updateDraft();
+    }
+
+    function toggleOutroEquip() {
+      const checked = document.getElementById('eq-outro-cb').checked;
+      document.getElementById('eq-outro-wrapper').classList.toggle('hidden', !checked);
+    }
+
+    function toggleVerificador() {
+      const checked = document.getElementById('f-incluir-verificador').checked;
+      const el = document.getElementById('verificador-fields');
+      el.classList.toggle('hidden', !checked);
+      el.classList.toggle('grid', checked);
+    }
+
+    function setNowFim() {
+      document.getElementById('f-data-fim').value = getNowLocalISO();
+      updateDraft();
+    }
+
+    /* =========================================================================
+       6. GEOLOCALIZAÇÃO (GPS -> UTM WGS84)
+       ========================================================================= */
+    function latLonToUTM(lat, lon) {
+      const a = 6378137.0;
+      const f = 1 / 298.257223563;
+      const e2 = f * (2 - f);
+      const ePrime2 = e2 / (1 - e2);
+      const k0 = 0.9996;
+
+      const zoneNumber = Math.floor((lon + 180) / 6) + 1;
+      const letters = 'CDEFGHJKLMNPQRSTUVWX';
+      const bandIdx = Math.max(0, Math.min(letters.length - 1, Math.floor((lat + 80) / 8)));
+      const zoneLetter = letters[bandIdx];
+
+      const latRad = lat * Math.PI / 180;
+      const lonRad = lon * Math.PI / 180;
+      const lonOriginRad = ((zoneNumber - 1) * 6 - 180 + 3) * Math.PI / 180;
+
+      const sinLat = Math.sin(latRad);
+      const cosLat = Math.cos(latRad);
+      const tanLat = Math.tan(latRad);
+
+      const N = a / Math.sqrt(1 - e2 * sinLat * sinLat);
+      const T = tanLat * tanLat;
+      const C = ePrime2 * cosLat * cosLat;
+      const A = cosLat * (lonRad - lonOriginRad);
+
+      const M = a * (
+        (1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * Math.pow(e2, 3) / 256) * latRad
+        - (3 * e2 / 8 + 3 * e2 * e2 / 32 + 45 * Math.pow(e2, 3) / 1024) * Math.sin(2 * latRad)
+        + (15 * e2 * e2 / 256 + 45 * Math.pow(e2, 3) / 1024) * Math.sin(4 * latRad)
+        - (35 * Math.pow(e2, 3) / 3072) * Math.sin(6 * latRad)
+      );
+
+      let easting = k0 * N * (
+        A
+        + (1 - T + C) * Math.pow(A, 3) / 6
+        + (5 - 18 * T + T * T + 72 * C - 58 * ePrime2) * Math.pow(A, 5) / 120
+      ) + 500000.0;
+
+      let northing = k0 * (
+        M + N * tanLat * (
+          A * A / 2
+          + (5 - T + 9 * C + 4 * C * C) * Math.pow(A, 4) / 24
+          + (61 - 58 * T + T * T + 600 * C - 330 * ePrime2) * Math.pow(A, 6) / 720
+        )
+      );
+
+      if (lat < 0) northing += 10000000.0;
+
+      return {
+        zona: `${zoneNumber}${zoneLetter}`,
+        easting: easting.toFixed(2).replace('.', ','),
+        northing: northing.toFixed(2).replace('.', ',')
+      };
+    }
+
+    function captureGPS() {
+      if (!navigator.geolocation) {
+        showToast('Geolocalização não suportada neste navegador.', 'error');
+        return;
+      }
+      const btn = document.getElementById('btn-gps');
+      btn.disabled = true;
+      btn.innerHTML = 'Buscando sinal...';
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const utm = latLonToUTM(pos.coords.latitude, pos.coords.longitude);
+          document.getElementById('f-utm-zona').value = utm.zona;
+          document.getElementById('f-utm-e').value = utm.easting;
+          document.getElementById('f-utm-n').value = utm.northing;
+          updateDraft();
+          btn.disabled = false;
+          btn.innerHTML = 'Capturar GPS (UTM)';
+          showToast(`UTM capturado: Zona ${utm.zona}!`);
+        },
+        (err) => {
+          btn.disabled = false;
+          btn.innerHTML = 'Capturar GPS (UTM)';
+          showToast('Não foi possível obter o GPS. Verifique a permissão ou preencha manualmente.', 'error');
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      );
+    }
+
+    /* =========================================================================
+       7. MEDIÇÕES DE GASES (DINÂMICO + ALERTA CRÍTICO LII > 20%)
+       ========================================================================= */
+    function isLiiCritical(val) {
+      if (val === null || val === undefined || String(val).trim() === '') return false;
+      const num = parseFloat(String(val).replace(',', '.'));
+      return !isNaN(num) && num > 20;
+    }
+
+    function addGasMeasurement() {
+      const pontoSugerido = document.getElementById('f-ponto').value.trim();
+      currentRecord.medicoes.push({
+        id: Date.now() + Math.random(),
+        ponto: pontoSugerido,
+        hora: getCurrentTimeHHMM(),
+        voc: '',
+        lii: '',
+        o2: '20.9'
+      });
+      renderGasList();
+      updateDraft();
+    }
+
+    function updateGasField(idx, field, val) {
+      if (currentRecord.medicoes[idx]) {
+        currentRecord.medicoes[idx][field] = val;
+        updateDraft();
+
+        // Atualiza alerta visual em tempo real para LII > 20% sem perder o foco do input
+        if (field === 'lii') {
+          const critical = isLiiCritical(val);
+          const card = document.getElementById(`gas-card-${idx}`);
+          const badge = document.getElementById(`gas-alert-badge-${idx}`);
+          const input = document.getElementById(`gas-lii-input-${idx}`);
+          if (card) {
+            card.className = critical
+              ? 'p-4 rounded-2xl border-2 border-red-500 bg-red-50/70 space-y-3 transition-colors'
+              : 'p-4 rounded-2xl border border-gray-200 bg-gray-50/70 space-y-3 transition-colors';
+          }
+          if (badge) {
+            badge.classList.toggle('hidden', !critical);
+          }
+          if (input) {
+            input.className = critical
+              ? 'w-full px-2.5 py-2 rounded-xl border-2 border-red-600 bg-red-100 text-red-800 font-bold text-sm outline-none focus:ring-2 focus:ring-red-600'
+              : 'w-full px-2.5 py-2 rounded-xl border border-gray-300 bg-white text-sm outline-none focus:ring-2 focus:ring-lime-600';
+          }
+        }
+      }
+    }
+
+    function removeGasMeasurement(idx) {
+      currentRecord.medicoes.splice(idx, 1);
+      renderGasList();
+      updateDraft();
+    }
+
+    function renderGasList() {
+      const container = document.getElementById('gas-list');
+      if (!currentRecord.medicoes || currentRecord.medicoes.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-8 bg-gray-50 rounded-2xl border border-dashed border-gray-300 text-sm text-gray-500">
+            Nenhuma medição adicionada ainda.<br/>Clique em <strong>"+ Adicionar Medição"</strong> acima.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = currentRecord.medicoes.map((m, i) => {
+        const num = String(i + 1).padStart(2, '0');
+        const critical = isLiiCritical(m.lii);
+        const cardCls = critical
+          ? 'p-4 rounded-2xl border-2 border-red-500 bg-red-50/70 space-y-3 transition-colors'
+          : 'p-4 rounded-2xl border border-gray-200 bg-gray-50/70 space-y-3 transition-colors';
+        const liiInputCls = critical
+          ? 'w-full px-2.5 py-2 rounded-xl border-2 border-red-600 bg-red-100 text-red-800 font-bold text-sm outline-none focus:ring-2 focus:ring-red-600'
+          : 'w-full px-2.5 py-2 rounded-xl border border-gray-300 bg-white text-sm outline-none focus:ring-2 focus:ring-lime-600';
+
+        return `
+          <div id="gas-card-${i}" class="${cardCls}">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold uppercase tracking-wide text-lime-900 bg-lime-100 px-2.5 py-1 rounded-lg">Medição ${num}</span>
+                <span id="gas-alert-badge-${i}" class="${critical ? '' : 'hidden'} text-xs font-bold text-white bg-red-600 px-2.5 py-1 rounded-lg shadow-sm">⚠ ALERTA: LII &gt; 20%</span>
+              </div>
+              <button type="button" onclick="removeGasMeasurement(${i})" class="text-xs font-semibold text-red-600 hover:bg-red-50 px-2.5 py-1 rounded-lg">Excluir</button>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+              <div class="col-span-2 sm:col-span-1">
+                <label class="block text-[11px] font-semibold text-gray-600 mb-0.5">Ponto / Local</label>
+                <input type="text" value="${escapeHTML(m.ponto)}" oninput="updateGasField(${i}, 'ponto', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-gray-300 bg-white text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-gray-600 mb-0.5">Hora</label>
+                <input type="time" value="${escapeHTML(m.hora)}" onchange="updateGasField(${i}, 'hora', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-gray-300 bg-white text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-gray-600 mb-0.5">VOC (ppm)</label>
+                <input type="text" inputmode="decimal" value="${escapeHTML(m.voc)}" oninput="updateGasField(${i}, 'voc', this.value)" placeholder="0" class="w-full px-2.5 py-2 rounded-xl border border-gray-300 bg-white text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold ${critical ? 'text-red-700' : 'text-gray-600'} mb-0.5">LII (%)</label>
+                <input id="gas-lii-input-${i}" type="text" inputmode="decimal" value="${escapeHTML(m.lii)}" oninput="updateGasField(${i}, 'lii', this.value)" placeholder="0" class="${liiInputCls}" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-gray-600 mb-0.5">O₂ (%)</label>
+                <input type="text" inputmode="decimal" value="${escapeHTML(m.o2)}" oninput="updateGasField(${i}, 'o2', this.value)" placeholder="20.9" class="w-full px-2.5 py-2 rounded-xl border border-gray-300 bg-white text-sm outline-none focus:ring-2 focus:ring-lime-600" />
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /* =========================================================================
+       8. DOCUMENTAÇÃO FOTOGRÁFICA, COMPRESSÃO E CARIMBO AUTOMÁTICO VIA CANVAS
+       ========================================================================= */
+    function compressImage(file, maxDim = 1200, quality = 0.8, keepPng = false, stampText = '') {
+      return new Promise((resolve, reject) => {
+        const objectUrl = URL.createObjectURL(file);
+        const img = new Image();
+
+        const cleanup = () => {
+          try { URL.revokeObjectURL(objectUrl); } catch {}
+        };
+
+        img.onload = () => {
+          try {
+            let w = img.naturalWidth || img.width;
+            let h = img.naturalHeight || img.height;
+
+            // Redimensiona mantendo proporção considerando a maior dimensão (retrato ou paisagem)
+            if (w > maxDim || h > maxDim) {
+              if (w >= h) {
+                h = Math.round((h * maxDim) / w);
+                w = maxDim;
+              } else {
+                w = Math.round((w * maxDim) / h);
+                h = maxDim;
+              }
+            }
+
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            if (!keepPng) {
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, w, h);
+            }
+            ctx.drawImage(img, 0, 0, w, h);
+
+            // Grava marca d'água no canto inferior se o carimbo estiver ativado
+            if (stampText) {
+              const fontSize = Math.max(14, Math.round(Math.max(w, h) * 0.022));
+              const padX = Math.round(fontSize * 0.7);
+              const padY = Math.round(fontSize * 0.45);
+              const barHeight = fontSize + padY * 2;
+              ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+              ctx.fillRect(0, h - barHeight, w, barHeight);
+              ctx.font = `bold ${fontSize}px Arial, sans-serif`;
+              ctx.fillStyle = '#ffffff';
+              ctx.textBaseline = 'middle';
+              ctx.textAlign = 'right';
+              ctx.fillText(stampText, w - padX, h - barHeight / 2, w - padX * 2);
+            }
+
+            const mime = keepPng && file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+            const dataUrl = canvas.toDataURL(mime, quality);
+            cleanup();
+            resolve(dataUrl);
+          } catch (err) {
+            cleanup();
+            reject(err);
+          }
+        };
+
+        img.onerror = (err) => {
+          cleanup();
+          reject(err);
+        };
+
+        img.src = objectUrl;
+      });
+    }
+
+    function buildPhotoStampText() {
+      const now = new Date();
+      const dd = String(now.getDate()).padStart(2, '0');
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const yyyy = now.getFullYear();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const min = String(now.getMinutes()).padStart(2, '0');
+      const parts = [`${dd}/${mm}/${yyyy} ${hh}:${min}`];
+
+      const ponto = document.getElementById('f-ponto').value.trim();
+      const zona = document.getElementById('f-utm-zona').value.trim();
+      const utmE = document.getElementById('f-utm-e').value.trim();
+      const utmN = document.getElementById('f-utm-n').value.trim();
+
+      if (ponto) parts.push(`Ponto: ${ponto}`);
+      if (utmE && utmN) parts.push(`UTM ${zona ? zona + ' ' : ''}${utmE} E / ${utmN} N`);
+      return parts.join('  |  ');
+    }
+
+    async function handlePhotoUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+      if (!Array.isArray(currentRecord.fotos)) currentRecord.fotos = [];
+
+      const shouldStamp = document.getElementById('f-stamp-photos')?.checked;
+      const stampText = shouldStamp ? buildPhotoStampText() : '';
+      showToast(`Processando ${files.length} foto(s)...`, 'info');
+
+      let addedCount = 0;
+      for (const file of files) {
+        try {
+          const dataUrl = await compressImage(file, 1200, 0.8, false, stampText);
+          currentRecord.fotos.push({
+            id: Date.now() + Math.random(),
+            dataUrl,
+            legenda: ''
+          });
+          addedCount++;
+        } catch (err) {
+          console.error('Erro ao processar foto:', err);
+          showToast(`Não foi possível ler "${file.name}". Tente formato JPG ou PNG.`, 'error');
+        }
+      }
+
+      renderPhotoList();
+      updateDraft();
+      event.target.value = '';
+      if (addedCount > 0) {
+        showToast(`${addedCount} foto(s) adicionada(s) e salva(s)!`);
+      }
+    }
+
+    function updatePhotoCaption(idx, val) {
+      if (currentRecord.fotos[idx]) {
+        currentRecord.fotos[idx].legenda = val;
+        updateDraft();
+      }
+    }
+
+    function movePhoto(idx, dir) {
+      const newIdx = idx + dir;
+      if (newIdx < 0 || newIdx >= currentRecord.fotos.length) return;
+      const temp = currentRecord.fotos[idx];
+      currentRecord.fotos[idx] = currentRecord.fotos[newIdx];
+      currentRecord.fotos[newIdx] = temp;
+      renderPhotoList();
+      updateDraft();
+    }
+
+    function removePhoto(idx) {
+      currentRecord.fotos.splice(idx, 1);
+      renderPhotoList();
+      updateDraft();
+    }
+
+    function renderPhotoList() {
+      const container = document.getElementById('photo-list');
+      if (!container) return;
+
+      if (!currentRecord.fotos || currentRecord.fotos.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-6 bg-gray-50 rounded-2xl border border-dashed border-gray-300 text-xs text-gray-500">
+            Nenhuma foto adicionada ainda. Use os botões acima para tirar uma foto ou escolher da galeria.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = currentRecord.fotos.map((foto, idx) => `
+        <div class="bg-gray-50 border border-gray-200 rounded-2xl p-3 flex flex-col sm:flex-row items-start sm:items-center gap-3">
+          <div class="w-full sm:w-28 h-24 bg-white border border-gray-300 rounded-xl overflow-hidden flex items-center justify-center shrink-0">
+            <img src="${foto.dataUrl}" alt="Foto ${idx + 1}" class="max-w-full max-h-full object-contain" />
+          </div>
+          <div class="flex-1 w-full space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-lime-900 bg-lime-100 px-2 py-0.5 rounded-lg">Foto ${idx + 1}</span>
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="movePhoto(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="px-2 py-1 rounded-lg text-xs font-semibold bg-white border border-gray-300 hover:bg-gray-100 disabled:opacity-40" title="Mover para cima">↑</button>
+                <button type="button" onclick="movePhoto(${idx}, 1)" ${idx === currentRecord.fotos.length - 1 ? 'disabled' : ''} class="px-2 py-1 rounded-lg text-xs font-semibold bg-white border border-gray-300 hover:bg-gray-100 disabled:opacity-40" title="Mover para baixo">↓</button>
+                <button type="button" onclick="removePhoto(${idx})" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-red-600 bg-red-50 hover:bg-red-100">Excluir</button>
+              </div>
+            </div>
+            <input
+              type="text"
+              value="${escapeHTML(foto.legenda || '')}"
+              oninput="updatePhotoCaption(${idx}, this.value)"
+              placeholder="Legenda da foto (ex: Medição PID, Escavação...)"
+              class="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white text-sm outline-none focus:ring-2 focus:ring-lime-600"
+            />
+          </div>
+        </div>
+      `).join('');
+    }
+
+    /* =========================================================================
+       9. ASSINATURA DIGITAL (CANVAS TOUCH + MOUSE)
+       ========================================================================= */
+    function initSignatureCanvas() {
+      const canvas = document.getElementById('signature-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      signaturePad.canvas = canvas;
+      signaturePad.ctx = ctx;
+
+      const getPos = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches && e.touches.length ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches && e.touches.length ? e.touches[0].clientY : e.clientY;
+        const scaleX = canvas.width / (rect.width || 1);
+        const scaleY = canvas.height / (rect.height || 1);
+        return {
+          x: (clientX - rect.left) * scaleX,
+          y: (clientY - rect.top) * scaleY
+        };
+      };
+
+      const startDraw = (e) => {
+        e.preventDefault();
+        signaturePad.drawing = true;
+        const pos = getPos(e);
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(pos.x, pos.y);
+      };
+
+      const draw = (e) => {
+        if (!signaturePad.drawing) return;
+        e.preventDefault();
+        const pos = getPos(e);
+        ctx.lineTo(pos.x, pos.y);
+        ctx.stroke();
+      };
+
+      const endDraw = () => {
+        if (!signaturePad.drawing) return;
+        signaturePad.drawing = false;
+        ctx.closePath();
+        if (currentRecord) {
+          currentRecord.assinatura = canvas.toDataURL('image/png');
+          updateDraft();
+        }
+      };
+
+      canvas.addEventListener('mousedown', startDraw);
+      canvas.addEventListener('mousemove', draw);
+      window.addEventListener('mouseup', endDraw);
+
+      canvas.addEventListener('touchstart', startDraw, { passive: false });
+      canvas.addEventListener('touchmove', draw, { passive: false });
+      canvas.addEventListener('touchend', endDraw);
+    }
+
+    function clearSignature() {
+      if (!signaturePad.canvas || !signaturePad.ctx) return;
+      signaturePad.ctx.clearRect(0, 0, signaturePad.canvas.width, signaturePad.canvas.height);
+      if (currentRecord) {
+        currentRecord.assinatura = '';
+        updateDraft();
+      }
+    }
+
+    function restoreSignatureToCanvas(dataUrl) {
+      if (!signaturePad.canvas || !signaturePad.ctx) return;
+      signaturePad.ctx.clearRect(0, 0, signaturePad.canvas.width, signaturePad.canvas.height);
+      if (!dataUrl) return;
+      const img = new Image();
+      img.onload = () => {
+        signaturePad.ctx.drawImage(img, 0, 0, signaturePad.canvas.width, signaturePad.canvas.height);
+      };
+      img.src = dataUrl;
+    }
+
+    /* =========================================================================
+       10. NAVEGAÇÃO ENTRE ETAPAS E TELAS
+       ========================================================================= */
+    function goToStep(step) {
+      currentStep = Math.max(1, Math.min(6, step));
+      document.querySelectorAll('.step-panel').forEach((el, idx) => {
+        el.classList.toggle('hidden', idx + 1 !== currentStep);
+      });
+
+      document.getElementById('step-badge').textContent = `Etapa ${currentStep} de 6`;
+      document.getElementById('step-title').textContent = STEP_TITLES[currentStep];
+
+      for (let i = 1; i <= 6; i++) {
+        const bar = document.getElementById(`prog-${i}`);
+        bar.className = `h-2.5 rounded-full transition-all ${i <= currentStep ? 'bg-lime-700' : 'bg-gray-200'}`;
+      }
+
+      document.getElementById('btn-prev').disabled = currentStep === 1;
+      document.getElementById('btn-next').classList.toggle('hidden', currentStep === 6);
+      document.getElementById('btn-finish').classList.toggle('hidden', currentStep !== 6);
+
+      if (currentStep === 6) {
+        setTimeout(() => {
+          const canvas = document.getElementById('signature-canvas');
+          const rect = canvas.getBoundingClientRect();
+          if (rect.width > 0 && canvas.width !== rect.width) {
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            signaturePad.ctx.strokeStyle = '#000000';
+            signaturePad.ctx.lineWidth = 2.2;
+            signaturePad.ctx.lineCap = 'round';
+            restoreSignatureToCanvas(currentRecord.assinatura);
+          }
+        }, 50);
+      }
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function nextStep() { goToStep(currentStep + 1); }
+    function prevStep() { goToStep(currentStep - 1); }
+
+    function switchView(viewName) {
+      ['form', 'history', 'preview', 'settings'].forEach(v => {
+        document.getElementById(`view-${v}`).classList.toggle('hidden', v !== viewName);
+      });
+
+      // Destaque na navegação desktop
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.getAttribute('data-nav') === viewName;
+        btn.classList.toggle('bg-lime-800', active);
+        btn.classList.toggle('text-white', active);
+      });
+
+      // Destaque na navegação mobile
+      document.querySelectorAll('.nav-btn-mobile').forEach(btn => {
+        const active = btn.getAttribute('data-nav') === viewName;
+        btn.classList.toggle('text-lime-800', active);
+        btn.classList.toggle('font-bold', active);
+        btn.classList.toggle('text-gray-500', !active);
+      });
+
+      if (viewName === 'history') renderHistoryList();
+      if (viewName === 'preview') {
+        collectFormData();
+        renderReportA4(currentRecord);
+      }
+      if (viewName === 'settings') loadSettingsUI();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    /* =========================================================================
+       11. SALVAR, HISTÓRICO, DUPLICAR E DADOS DE EXEMPLO
+       ========================================================================= */
+    async function saveCurrentRecord(showMsg = true) {
+      collectFormData();
+      try {
+        await dbPut('records', currentRecord);
+        if (showMsg) showToast('Registro salvo no histórico local!');
+        return true;
+      } catch (err) {
+        showToast('Erro ao salvar registro localmente.', 'error');
+        return false;
+      }
+    }
+
+    async function finishAndPreview() {
+      await saveCurrentRecord(true);
+      switchView('preview');
+    }
+
+    async function confirmResetForm() {
+      const ok = await showConfirm('Iniciar novo registro?', 'Os dados não salvos no histórico serão limpos para iniciar uma nova ficha.');
+      if (!ok) return;
+      localStorage.removeItem(DRAFT_KEY);
+      if (db) {
+        await dbDelete('assets', 'currentDraft').catch(() => {});
+      }
+      populateForm(createEmptyRecord());
+      goToStep(1);
+      showToast('Novo registro iniciado.', 'info');
+    }
+
+    async function renderHistoryList() {
+      const container = document.getElementById('history-list');
+      const records = await dbGetAll('records');
+      records.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+      if (!records.length) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-gray-200 p-8 text-center">
+            <p class="text-sm font-semibold text-gray-700 mb-1">Nenhum registro salvo ainda</p>
+            <p class="text-xs text-gray-500">Preencha um novo registro ou clique em "+ Preencher Dados de Exemplo" para testar o layout PDF.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = records.map(r => `
+        <div class="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-bold text-gray-900">${escapeHTML(r.ponto || 'Sem Ponto')}</span>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-lime-100 text-lime-900 font-medium">${escapeHTML(r.empreendimento || 'Sem Empreendimento')}</span>
+              ${r.projeto ? `<span class="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 font-medium">${escapeHTML(r.projeto)}</span>` : ''}
+            </div>
+            <p class="text-xs text-gray-500">
+              Início: ${formatDateTimeBR(r.dataInicio) || '-'} • Resp.: ${escapeHTML(r.responsavel || '-')} • ${(r.medicoes || []).length} medições • ${(r.fotos || []).length} fotos
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="openRecord('${r.id}')" class="px-3 py-2 rounded-xl text-xs font-semibold bg-gray-100 hover:bg-gray-200 text-gray-800">Editar</button>
+            <button onclick="duplicateRecord('${r.id}')" class="px-3 py-2 rounded-xl text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-800">Duplicar</button>
+            <button onclick="previewRecord('${r.id}')" class="px-3 py-2 rounded-xl text-xs font-semibold bg-lime-700 hover:bg-lime-800 text-white">Ver PDF</button>
+            <button onclick="deleteRecord('${r.id}')" class="px-3 py-2 rounded-xl text-xs font-semibold bg-red-50 hover:bg-red-100 text-red-700">Excluir</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function openRecord(id) {
+      const rec = await dbGet('records', id);
+      if (!rec) return;
+      populateForm(rec);
+      goToStep(1);
+      switchView('form');
+      showToast('Registro carregado para edição.', 'info');
+    }
+
+    async function previewRecord(id) {
+      const rec = await dbGet('records', id);
+      if (!rec) return;
+      populateForm(rec);
+      switchView('preview');
+    }
+
+    async function duplicateRecord(id) {
+      const rec = await dbGet('records', id);
+      if (!rec) return;
+      const copy = JSON.parse(JSON.stringify(rec));
+      copy.id = 'rec_' + Date.now();
+      copy.ponto = (copy.ponto ? copy.ponto + ' (Cópia)' : 'Novo Ponto');
+      copy.dataInicio = getNowLocalISO();
+      copy.dataFim = '';
+      copy.fotos = [];
+      copy.updatedAt = Date.now();
+      await dbPut('records', copy);
+      populateForm(copy);
+      goToStep(1);
+      switchView('form');
+      showToast('Registro duplicado! Ajuste o nome do ponto.');
+    }
+
+    async function deleteRecord(id) {
+      const ok = await showConfirm('Excluir registro?', 'Esta ação removerá permanentemente este registro e suas fotos do dispositivo.');
+      if (!ok) return;
+      await dbDelete('records', id);
+      renderHistoryList();
+      showToast('Registro excluído.', 'info');
+    }
+
+    async function loadSampleData() {
+      const sample = createEmptyRecord();
+      sample.titulo = 'Acompanhamento de Escavação Projeto 1900';
+      sample.revisao = 'Rev: 02';
+      sample.empresaExec = 'Construtora Modelo S.A.';
+      sample.empresaResp = 'REGEA';
+      sample.responsavel = 'Mateus';
+      sample.rg = '45.123.456-7';
+      sample.dataInicio = '2026-12-17T09:25';
+      sample.dataFim = '2026-12-17T11:40';
+      sample.empreendimento = 'Obra C05';
+      sample.projeto = 'Projeto 1900';
+      sample.local = 'Frente de Escavação Setor Norte';
+      sample.ponto = 'E698-Pce';
+      sample.utmZona = '23K';
+      sample.utmE = '334918,12';
+      sample.utmN = '7398427,45';
+      sample.equipamentos = ['Gas Alert', 'MultiRAE 3000'];
+      sample.tag = 'MR-3000-08 / GA-14';
+      sample.incendio = 'Presente';
+      sample.insuflador = 'Ausente';
+      sample.risco = 'Não';
+      sample.cortePiso = 'Sim';
+      sample.escavacao = 'Sim';
+      sample.profundidade = '1.80';
+      sample.localizacaoAtiv = 'Vala técnica próxima ao poço E698';
+      sample.obsEscavacao = 'E698-PCE';
+      sample.resDom = 'Ausente';
+      sample.resDomDesc = '';
+      sample.matOrg = 'Presente';
+      sample.matOrgDesc = 'Camada de argila orgânica escura identificada entre 1,10 m e 1,80 m de profundidade.';
+      sample.resPerig = 'Ausente';
+      sample.resPerigDesc = '';
+      sample.efluentes = 'Presente';
+      sample.efluentesDesc = 'Acúmulo de água de rebaixamento no fundo da cava, direcionado para caixa decantadora.';
+      sample.outroMat = 'Solo argilo-arenoso com umidade natural';
+      sample.metano = 'Presente';
+      sample.medicoes = [
+        { id: 1, ponto: 'E698-Pce', hora: '09:30', voc: '13', lii: '0', o2: '20.9' },
+        { id: 2, ponto: 'E698-Pce', hora: '09:45', voc: '11', lii: '5', o2: '20.9' },
+        { id: 3, ponto: 'E698-Pce', hora: '10:00', voc: '18', lii: '22', o2: '20.4' },
+        { id: 4, ponto: 'E698-Pce', hora: '10:30', voc: '9', lii: '0', o2: '20.9' }
+      ];
+      sample.observacoes = 'Monitoramento realizado durante toda a abertura da cava. Pico pontual de LII > 20% às 10:00 mitigado com ventilação.';
+      sample.incluirVerificador = true;
+      sample.verifNome = 'Eng. Marcos Silva';
+      sample.verifEmpresa = 'Gerenciadora Obra C05';
+      sample.verifRg = '32.987.654-1';
+      sample.verifData = '2026-12-17';
+
+      await dbPut('records', sample);
+      populateForm(sample);
+      switchView('preview');
+      showToast('Dados de exemplo (Mateus) carregados! Veja a pré-visualização A4.');
+    }
+
+    /* =========================================================================
+       12. RENDERIZAÇÃO DO RELATÓRIO A4 (PADRÃO REGEA)
+       ========================================================================= */
+    function cb(checked) {
+      return `<span class="cb-symbol">${checked ? '&#9745;' : '&#9744;'}</span>`;
+    }
+
+    function buildHeaderHTML(rec, pageNum, totalPages) {
+      return `
+        <div class="report-header">
+          <div class="report-logo-box">${getLogoHTML()}</div>
+          <div class="report-title-box">
+            <div class="report-title">${escapeHTML(rec.titulo || 'REGISTRO DE ACOMPANHAMENTO AMBIENTAL')}</div>
+          </div>
+          <div class="report-meta-box">
+            <div><strong>Página ${pageNum} de ${totalPages}</strong></div>
+            <div>${escapeHTML(rec.revisao || 'Rev: 02')}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderReportA4(rec) {
+      const container = document.getElementById('report-pages');
+      const cfg = getSettings();
+      const fotos = rec.fotos || [];
+      const photoPagesCount = Math.max(1, Math.ceil(fotos.length / 6));
+      const certPages = (cfg.autoAttachCert !== false && calibrationCert && calibrationCert.pages) ? calibrationCert.pages : [];
+      const totalPages = 1 + photoPagesCount + certPages.length;
+
+      const eqList = ['GEM 5000', 'Gas Alert', 'MultiRAE 3000', 'X-Am 8000', 'Outro'];
+      const selectedEqs = rec.equipamentos || [];
+
+      // Linhas da tabela de medições de gases (com alerta visual vermelho para LII > 20%)
+      const medicoes = rec.medicoes || [];
+      let gasTableRows = '';
+      if (medicoes.length === 0) {
+        gasTableRows = `<tr><td colspan="6" style="padding:6px;color:#555;">Nenhuma medição registrada.</td></tr>`;
+      } else {
+        gasTableRows = medicoes.map((m, idx) => {
+          const critical = isLiiCritical(m.lii);
+          return `
+            <tr>
+              <td><strong>Medição ${String(idx + 1).padStart(2, '0')}</strong></td>
+              <td>${escapeHTML(m.ponto || '-')}</td>
+              <td>${escapeHTML(m.hora || '-')}</td>
+              <td>${escapeHTML(m.voc || '-')}</td>
+              <td class="${critical ? 'gas-alert-cell' : ''}">${critical ? '&#9888; ' : ''}${escapeHTML(m.lii || '-')}</td>
+              <td>${escapeHTML(m.o2 || '-')}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // PÁGINA 1: Dados, Atividade/Equipamentos, Ocorrências, Medições e Assinaturas
+      const page1HTML = `
+        <div class="a4-page">
+          ${buildHeaderHTML(rec, 1, totalPages)}
+
+          <!-- Bloco 1: Monitoramento / Responsável -->
+          <div class="regea-box">
+            <div class="regea-box-header">Monitoramento / Responsável pelo Acompanhamento</div>
+            <div class="regea-box-body" style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;">
+              <div class="u-field"><span class="u-label">Empresa executante:</span><span class="u-value">${escapeHTML(rec.empresaExec)}</span></div>
+              <div class="u-field"><span class="u-label">Empresa responsável:</span><span class="u-value">${escapeHTML(rec.empresaResp)}</span></div>
+              <div class="u-field"><span class="u-label">Responsável:</span><span class="u-value">${escapeHTML(rec.responsavel)}</span></div>
+              <div class="u-field"><span class="u-label">RG:</span><span class="u-value">${escapeHTML(rec.rg)}</span></div>
+              <div class="u-field"><span class="u-label">Data/Hora Início:</span><span class="u-value">${formatDateTimeBR(rec.dataInicio)}</span></div>
+              <div class="u-field"><span class="u-label">Data/Hora Fim:</span><span class="u-value">${formatDateTimeBR(rec.dataFim)}</span></div>
+              <div class="u-field"><span class="u-label">Empreendimento:</span><span class="u-value">${escapeHTML(rec.empreendimento)}</span></div>
+              <div class="u-field"><span class="u-label">Projeto:</span><span class="u-value">${escapeHTML(rec.projeto)}</span></div>
+              <div class="u-field" style="grid-column:span 2;"><span class="u-label">Local do acompanhamento:</span><span class="u-value">${escapeHTML(rec.local)}</span></div>
+            </div>
+          </div>
+
+          <!-- Bloco 2: Duas Colunas (Atividade e Segurança | Equipamento Utilizado) -->
+          <div class="regea-two-col">
+            <div class="regea-col-left">
+              <div class="regea-box-header">Atividade e Segurança</div>
+              <div class="regea-box-body" style="display:flex;flex-direction:column;gap:4px;flex:1;">
+                <div class="u-field"><span class="u-label">Nome do Ponto:</span><span class="u-value"><strong>${escapeHTML(rec.ponto)}</strong></span></div>
+                <div class="u-field"><span class="u-label">Observação sobre a escavação:</span><span class="u-value">${escapeHTML(rec.obsEscavacao)}</span></div>
+                <div style="display:flex;gap:8px;">
+                  <div class="u-field" style="width:24%;"><span class="u-label">Zona:</span><span class="u-value">${escapeHTML(rec.utmZona)}</span></div>
+                  <div class="u-field" style="flex:1;"><span class="u-label">UTM (E):</span><span class="u-value">${escapeHTML(rec.utmE)}</span></div>
+                  <div class="u-field" style="flex:1;"><span class="u-label">UTM (N):</span><span class="u-value">${escapeHTML(rec.utmN)}</span></div>
+                </div>
+                <div style="border-top:1px dashed #9ca3af;margin:2px 0;padding-top:3px;">
+                  <div><strong>Controle e Segurança:</strong></div>
+                  <div style="display:flex;justify-content:space-between;gap:6px;">
+                    <span>Combate a incêndio: ${cb(rec.incendio === 'Presente')}Presente ${cb(rec.incendio === 'Ausente')}Ausente</span>
+                    <span>Insuflador: ${cb(rec.insuflador === 'Presente')}Presente ${cb(rec.insuflador === 'Ausente')}Ausente</span>
+                  </div>
+                </div>
+                <div style="border-top:1px dashed #9ca3af;margin:2px 0;padding-top:3px;">
+                  <div>Atividades com potencial de risco: ${cb(rec.risco === 'Sim')}Sim ${cb(rec.risco === 'Não')}Não ${rec.risco === 'Sim' && rec.riscoQual ? `(${escapeHTML(rec.riscoQual)})` : ''}</div>
+                  <div style="display:flex;gap:14px;">
+                    <span>Corte/quebra de piso: ${cb(rec.cortePiso === 'Sim')}Sim ${cb(rec.cortePiso === 'Não')}Não</span>
+                    <span>Escavação/solo: ${cb(rec.escavacao === 'Sim')}Sim ${cb(rec.escavacao === 'Não')}Não</span>
+                  </div>
+                  <div style="display:flex;gap:10px;margin-top:2px;">
+                    <div class="u-field" style="width:42%;"><span class="u-label">Profundidade (m):</span><span class="u-value">${escapeHTML(rec.profundidade)}</span></div>
+                    <div class="u-field" style="flex:1;"><span class="u-label">Localização:</span><span class="u-value">${escapeHTML(rec.localizacaoAtiv)}</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="regea-col-right">
+              <div class="regea-box-header">Equipamento utilizado</div>
+              <div class="regea-box-body" style="display:flex;flex-direction:column;gap:3px;flex:1;">
+                ${eqList.map(eq => {
+                  const isChecked = selectedEqs.includes(eq);
+                  const extra = eq === 'Outro' && isChecked && rec.equipOutro ? `: ${escapeHTML(rec.equipOutro)}` : '';
+                  return `<div>${cb(isChecked)} ${eq}${extra}</div>`;
+                }).join('')}
+                <div class="u-field" style="margin-top:auto;padding-top:6px;">
+                  <span class="u-label">Nº Série/TAG:</span>
+                  <span class="u-value">${escapeHTML(rec.tag)}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bloco 3: Ocorrências Ambientais -->
+          <div class="regea-box">
+            <div class="regea-box-header">Ocorrências Ambientais</div>
+            <div class="regea-box-body" style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;">
+              <div>
+                <div>Resíduo domiciliar: ${cb(rec.resDom === 'Presente')}Presente ${cb(rec.resDom === 'Ausente')}Ausente</div>
+                ${rec.resDom === 'Presente' && rec.resDomDesc ? `<div style="font-size:7.5pt;color:#1f2937;padding-left:6px;border-left:2px solid #B5C689;margin-top:2px;"><em>Detalhes:</em> ${escapeHTML(rec.resDomDesc)}</div>` : ''}
+              </div>
+              <div>
+                <div>Solos c/ matéria orgânica: ${cb(rec.matOrg === 'Presente')}Presente ${cb(rec.matOrg === 'Ausente')}Ausente</div>
+                ${rec.matOrg === 'Presente' && rec.matOrgDesc ? `<div style="font-size:7.5pt;color:#1f2937;padding-left:6px;border-left:2px solid #B5C689;margin-top:2px;"><em>Detalhes:</em> ${escapeHTML(rec.matOrgDesc)}</div>` : ''}
+              </div>
+              <div>
+                <div>Resíduos perigosos: ${cb(rec.resPerig === 'Presente')}Presente ${cb(rec.resPerig === 'Ausente')}Ausente</div>
+                ${rec.resPerig === 'Presente' && rec.resPerigDesc ? `<div style="font-size:7.5pt;color:#1f2937;padding-left:6px;border-left:2px solid #B5C689;margin-top:2px;"><em>Detalhes:</em> ${escapeHTML(rec.resPerigDesc)}</div>` : ''}
+              </div>
+              <div>
+                <div>Geração de efluentes: ${cb(rec.efluentes === 'Presente')}Presente ${cb(rec.efluentes === 'Ausente')}Ausente</div>
+                ${rec.efluentes === 'Presente' && rec.efluentesDesc ? `<div style="font-size:7.5pt;color:#1f2937;padding-left:6px;border-left:2px solid #B5C689;margin-top:2px;"><em>Detalhes:</em> ${escapeHTML(rec.efluentesDesc)}</div>` : ''}
+              </div>
+              <div>Ocorrência de metano (CH₄): ${cb(rec.metano === 'Presente')}Presente ${cb(rec.metano === 'Ausente')}Ausente</div>
+              <div class="u-field"><span class="u-label">Outro material:</span><span class="u-value">${escapeHTML(rec.outroMat)}</span></div>
+            </div>
+          </div>
+
+          <!-- Bloco 4: Medição de Gases -->
+          <div class="regea-box">
+            <div class="regea-box-header">Medição de gases</div>
+            <div class="regea-box-body" style="padding:5px;">
+              <table class="gas-table">
+                <thead>
+                  <tr>
+                    <th style="width:16%;">Medição</th>
+                    <th style="width:26%;">Ponto / Localização</th>
+                    <th style="width:13%;">Hora</th>
+                    <th style="width:15%;">VOC (ppm)</th>
+                    <th style="width:15%;">LII (%)</th>
+                    <th style="width:15%;">O₂ (%)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${gasTableRows}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Bloco 5: Observações e Assinaturas -->
+          <div class="regea-box" style="margin-top:auto;">
+            <div class="regea-box-header">Observações e Assinaturas</div>
+            <div class="regea-box-body" style="display:flex;flex-direction:column;gap:6px;">
+              <div class="u-field"><span class="u-label">Observações:</span><span class="u-value">${escapeHTML(rec.observacoes)}</span></div>
+
+              <div style="font-size:7.5pt;font-style:italic;border:1px solid #9ca3af;background:#f9fafb;padding:4px 6px;">
+                Este documento deve ser entregue aos responsáveis pelo empreendimento, acompanhado do certificado de calibração do equipamento de medição e do registro fotográfico das atividades de monitoramento realizadas.
+              </div>
+
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end;margin-top:4px;">
+                <div style="text-align:center;">
+                  <div style="height:42px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid #000;">
+                    ${rec.assinatura ? `<img src="${rec.assinatura}" style="max-height:40px;max-width:100%;object-fit:contain;" />` : ''}
+                  </div>
+                  <div style="font-size:7.5pt;margin-top:2px;">Assinatura do responsável pelo acompanhamento</div>
+                </div>
+
+                <div style="border:1px solid #000;padding:4px 6px;font-size:7.5pt;">
+                  <div style="font-weight:700;text-align:center;border-bottom:1px solid #000;margin-bottom:3px;padding-bottom:1px;background:#e5ebd3;">PARA USO DO VERIFICADOR</div>
+                  <div class="u-field" style="width:100%;"><span class="u-label">Verificado por:</span><span class="u-value">${rec.incluirVerificador ? escapeHTML(rec.verifNome) : ''}</span></div>
+                  <div class="u-field" style="width:100%;margin-top:2px;"><span class="u-label">Empresa:</span><span class="u-value">${rec.incluirVerificador ? escapeHTML(rec.verifEmpresa) : ''}</span></div>
+                  <div style="display:flex;gap:6px;margin-top:2px;">
+                    <div class="u-field" style="flex:1;"><span class="u-label">RG:</span><span class="u-value">${rec.incluirVerificador ? escapeHTML(rec.verifRg) : ''}</span></div>
+                    <div class="u-field" style="flex:1;"><span class="u-label">Data:</span><span class="u-value">${rec.incluirVerificador ? formatDateBR(rec.verifData) : ''}</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // PÁGINAS 2+: Documentação Fotográfica (6 quadros por página, 2 colunas x 3 linhas)
+      let photoPagesHTML = '';
+      for (let p = 0; p < photoPagesCount; p++) {
+        const pageNum = p + 2;
+        const slice = fotos.slice(p * 6, (p + 1) * 6);
+        let slotsHTML = '';
+
+        for (let s = 0; s < 6; s++) {
+          const foto = slice[s];
+          if (foto) {
+            slotsHTML += `
+              <div class="photo-slot">
+                <div class="photo-frame"><img src="${foto.dataUrl}" alt="Foto" /></div>
+                <div class="photo-caption">${escapeHTML(foto.legenda || '')}</div>
+              </div>
+            `;
+          } else {
+            slotsHTML += `
+              <div class="photo-slot">
+                <div class="photo-frame"></div>
+                <div class="photo-caption"></div>
+              </div>
+            `;
+          }
+        }
+
+        photoPagesHTML += `
+          <div class="a4-page">
+            ${buildHeaderHTML(rec, pageNum, totalPages)}
+            <div class="regea-box" style="flex:1;display:flex;flex-direction:column;margin-bottom:0;">
+              <div class="regea-box-header">Documentação Fotográfica</div>
+              <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;padding:6px 12px 2px 12px;font-size:8.5pt;">
+                <div class="u-field" style="min-width:130px;"><span class="u-label">Nome do Ponto:</span><span class="u-value" style="text-align:center;">${escapeHTML(rec.ponto)}</span></div>
+                <div class="u-field" style="min-width:140px;"><span class="u-label">Empreendimento:</span><span class="u-value" style="text-align:center;">${escapeHTML(rec.empreendimento)}</span></div>
+                <div class="u-field" style="min-width:120px;"><span class="u-label">Projeto:</span><span class="u-value" style="text-align:center;">${escapeHTML(rec.projeto)}</span></div>
+              </div>
+              <div class="photo-grid">
+                ${slotsHTML}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // PÁGINAS FINAIS: Anexo automático do Certificado de Calibração (se salvo e habilitado)
+      let certPagesHTML = '';
+      certPages.forEach((imgData, idx) => {
+        const pageNum = 1 + photoPagesCount + idx + 1;
+        certPagesHTML += `
+          <div class="a4-page">
+            ${buildHeaderHTML(rec, pageNum, totalPages)}
+            <div class="regea-box" style="flex:1;display:flex;flex-direction:column;margin-bottom:0;">
+              <div class="regea-box-header">Anexo – Certificado de Calibração do Equipamento${certPages.length > 1 ? ` (${idx + 1}/${certPages.length})` : ''}</div>
+              <div class="cert-frame">
+                <img src="${imgData}" alt="Certificado de Calibração" />
+              </div>
+            </div>
+          </div>
+        `;
+      });
+
+      container.innerHTML = page1HTML + photoPagesHTML + certPagesHTML;
+    }
+
+    /* =========================================================================
+       13. EXPORTAÇÃO PDF DIRETO, COMPARTILHAMENTO (WEB SHARE), CSV E BACKUP JSON
+       ========================================================================= */
+    function getPDFOptions() {
+      const pontoClean = (currentRecord.ponto || 'Ponto').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const dateClean = (currentRecord.dataInicio || getNowLocalISO()).slice(0, 10);
+      const filename = `Acompanhamento_${pontoClean}_${dateClean}.pdf`;
+      return {
+        filename,
+        opt: {
+          margin: 0,
+          filename: filename,
+          image: { type: 'jpeg', quality: 0.92 },
+          html2canvas: { scale: 2, useCORS: true, logging: false },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+          pagebreak: { mode: ['css', 'legacy'] }
+        }
+      };
+    }
+
+    function downloadDirectPDF() {
+      if (typeof html2pdf === 'undefined') {
+        showToast('Biblioteca PDF indisponível offline. Use "Imprimir / Salvar PDF".', 'error');
+        return;
+      }
+      const btn = document.getElementById('btn-download-pdf');
+      btn.disabled = true;
+      btn.textContent = 'Gerando PDF...';
+
+      const { opt } = getPDFOptions();
+      const element = document.getElementById('report-pages');
+
+      html2pdf().set(opt).from(element).save().then(() => {
+        btn.disabled = false;
+        btn.textContent = 'Baixar PDF Direto';
+        showToast('PDF baixado com sucesso!');
+      }).catch(() => {
+        btn.disabled = false;
+        btn.textContent = 'Baixar PDF Direto';
+        showToast('Erro ao gerar PDF direto. Tente "Imprimir / Salvar PDF".', 'error');
+      });
+    }
+
+    async function sharePDF() {
+      if (typeof html2pdf === 'undefined') {
+        showToast('Biblioteca PDF indisponível offline. Use "Imprimir / Salvar PDF".', 'error');
+        return;
+      }
+      const btn = document.getElementById('btn-share-pdf');
+      const originalHTML = btn.innerHTML;
+      btn.disabled = true;
+      btn.textContent = 'Preparando PDF...';
+
+      try {
+        const { filename, opt } = getPDFOptions();
+        const element = document.getElementById('report-pages');
+        const pdfBlob = await html2pdf().set(opt).from(element).outputPdf('blob');
+        const pdfFile = new File([pdfBlob], filename, { type: 'application/pdf' });
+
+        if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+          await navigator.share({
+            files: [pdfFile],
+            title: currentRecord.titulo || 'Registro de Acompanhamento Ambiental',
+            text: `Relatório de Acompanhamento Ambiental - Ponto: ${currentRecord.ponto || '-'}`
+          });
+          showToast('Compartilhamento concluído!');
+        } else {
+          // Fallback para navegadores desktop sem Web Share para arquivos
+          const url = URL.createObjectURL(pdfBlob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast('PDF baixado! (Compartilhamento direto disponível em celulares Android/iOS).', 'info');
+        }
+      } catch (err) {
+        if (err && err.name !== 'AbortError') {
+          showToast('Não foi possível compartilhar o PDF diretamente.', 'error');
+        }
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalHTML;
+      }
+    }
+
+    function buildCSVContent(recordsList) {
+      const sep = ';';
+      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+
+      const headers = [
+        'Empreendimento', 'Projeto', 'Local', 'Nome do Ponto', 'Zona UTM', 'UTM Leste (E)', 'UTM Norte (N)',
+        'Responsável', 'Data/Hora Início', 'Data/Hora Fim', 'Equipamentos', 'TAG',
+        'Resíduo Domiciliar', 'Desc. Resíduo Domiciliar',
+        'Matéria Orgânica', 'Desc. Matéria Orgânica',
+        'Resíduos Perigosos', 'Desc. Resíduos Perigosos',
+        'Geração de Efluentes', 'Desc. Efluentes',
+        'Ocorrência Metano', 'Medição Nº', 'Ponto Medição', 'Hora', 'VOC (ppm)', 'LII (%)', 'Alerta LII > 20%', 'O2 (%)'
+      ];
+
+      const rows = [headers.map(esc).join(sep)];
+
+      recordsList.forEach(rec => {
+        const medicoes = (rec.medicoes && rec.medicoes.length)
+          ? rec.medicoes
+          : [{ ponto: rec.ponto, hora: '', voc: '', lii: '', o2: '' }];
+
+        medicoes.forEach((m, idx) => {
+          rows.push([
+            rec.empreendimento,
+            rec.projeto || '',
+            rec.local,
+            rec.ponto,
+            rec.utmZona || '',
+            rec.utmE || '',
+            rec.utmN || '',
+            rec.responsavel,
+            formatDateTimeBR(rec.dataInicio),
+            formatDateTimeBR(rec.dataFim),
+            (rec.equipamentos || []).join(', '),
+            rec.tag,
+            rec.resDom,
+            rec.resDom === 'Presente' ? rec.resDomDesc : '',
+            rec.matOrg,
+            rec.matOrg === 'Presente' ? rec.matOrgDesc : '',
+            rec.resPerig,
+            rec.resPerig === 'Presente' ? rec.resPerigDesc : '',
+            rec.efluentes,
+            rec.efluentes === 'Presente' ? rec.efluentesDesc : '',
+            rec.metano,
+            idx + 1,
+            m.ponto,
+            m.hora,
+            m.voc,
+            m.lii,
+            isLiiCritical(m.lii) ? 'SIM (CRÍTICO)' : 'NÃO',
+            m.o2
+          ].map(esc).join(sep));
+        });
+      });
+
+      return '\uFEFF' + rows.join('\r\n');
+    }
+
+    function triggerDownloadBlob(content, mimeType, filename) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function exportCSV() {
+      collectFormData();
+      const rec = currentRecord;
+      const csvContent = buildCSVContent([rec]);
+      const pontoClean = (rec.ponto || 'Ponto').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const dateClean = (rec.dataInicio || getNowLocalISO()).slice(0, 10);
+      triggerDownloadBlob(csvContent, 'text/csv;charset=utf-8;', `Acompanhamento_${pontoClean}_${dateClean}.csv`);
+      showToast('CSV exportado com sucesso!');
+    }
+
+    async function exportBatchCSV(onlyToday = false) {
+      const allRecords = await dbGetAll('records');
+      if (!allRecords.length) {
+        showToast('Nenhum registro salvo no histórico para exportar.', 'error');
+        return;
+      }
+
+      const todayISO = getNowLocalISO().slice(0, 10);
+      const filtered = onlyToday
+        ? allRecords.filter(r => (r.dataInicio || '').slice(0, 10) === todayISO)
+        : allRecords;
+
+      if (!filtered.length) {
+        showToast('Nenhum registro encontrado com a data de hoje.', 'info');
+        return;
+      }
+
+      filtered.sort((a, b) => (a.dataInicio || '').localeCompare(b.dataInicio || ''));
+      const csvContent = buildCSVContent(filtered);
+      const suffix = onlyToday ? `Hoje_${todayISO}` : `Consolidado_${todayISO}`;
+      triggerDownloadBlob(csvContent, 'text/csv;charset=utf-8;', `Acompanhamento_${suffix}.csv`);
+      showToast(`CSV em lote exportado (${filtered.length} registro${filtered.length > 1 ? 's' : ''})!`);
+    }
+
+    async function exportBackupJSON() {
+      try {
+        const records = await dbGetAll('records');
+        const payload = {
+          version: 2,
+          exportedAt: new Date().toISOString(),
+          settings: getSettings(),
+          logo: customLogoBase64,
+          calibrationCert: calibrationCert,
+          records: records
+        };
+        const dateClean = getNowLocalISO().slice(0, 10);
+        triggerDownloadBlob(JSON.stringify(payload, null, 2), 'application/json;charset=utf-8;', `Backup_Acompanhamento_${dateClean}.json`);
+        showToast(`Backup JSON gerado com ${records.length} registro(s)!`);
+      } catch (err) {
+        showToast('Erro ao gerar backup JSON.', 'error');
+      }
+    }
+
+    async function importBackupJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (!data || !Array.isArray(data.records)) {
+          showToast('Arquivo de backup inválido.', 'error');
+          event.target.value = '';
+          return;
+        }
+
+        const ok = await showConfirm(
+          'Restaurar Backup?',
+          `Serão importados ${data.records.length} registro(s) e as configurações salvas neste arquivo.`
+        );
+        if (!ok) {
+          event.target.value = '';
+          return;
+        }
+
+        for (const rec of data.records) {
+          if (rec && rec.id) await dbPut('records', rec);
+        }
+        if (data.settings) {
+          localStorage.setItem(SETTINGS_KEY, JSON.stringify(data.settings));
+        }
+        if (data.logo) {
+          customLogoBase64 = data.logo;
+          await dbPut('assets', { key: 'companyLogo', value: data.logo });
+        }
+        if (data.calibrationCert) {
+          calibrationCert = data.calibrationCert;
+          await dbPut('assets', { key: 'calibrationCert', value: data.calibrationCert });
+        }
+
+        renderHistoryList();
+        showToast(`Backup restaurado com sucesso (${data.records.length} registros)!`);
+      } catch (err) {
+        showToast('Erro ao ler o arquivo de backup JSON.', 'error');
+      }
+      event.target.value = '';
+    }
+
+    /* =========================================================================
+       14. INICIALIZAÇÃO DO APLICATIVO
+       ========================================================================= */
+    async function initApp() {
+      try {
+        await initDB();
+        const savedLogo = await dbGet('assets', 'companyLogo');
+        if (savedLogo && savedLogo.value) {
+          customLogoBase64 = savedLogo.value;
+        }
+        const savedCert = await dbGet('assets', 'calibrationCert');
+        if (savedCert && savedCert.value) {
+          calibrationCert = savedCert.value;
+        }
+      } catch (err) {
+        console.warn('IndexedDB indisponível:', err);
+      }
+
+      initSignatureCanvas();
+
+      let initialRec = null;
+      try {
+        // Prioriza rascunho completo (com fotos) salvo no IndexedDB
+        if (db) {
+          const savedDraft = await dbGet('assets', 'currentDraft');
+          if (savedDraft && savedDraft.value) {
+            initialRec = savedDraft.value;
+          }
+        }
+        if (!initialRec) {
+          const draftRaw = localStorage.getItem(DRAFT_KEY);
+          if (draftRaw) {
+            initialRec = JSON.parse(draftRaw);
+          }
+        }
+      } catch (err) {
+        console.warn('Erro ao ler rascunho:', err);
+      }
+
+      populateForm(initialRec || createEmptyRecord());
+      goToStep(1);
+      switchView('form');
+    }
+
+    window.onload = function () {
+      initApp();
+    };
+  </script>
+</body>
+</html>
